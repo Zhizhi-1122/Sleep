@@ -396,18 +396,26 @@ Page({
         page: '望月',
         rows: [
           '长按月亮或太阳 —— 切换晴天 / 雨天',
-          '点一下空白处 —— 看一圈光',
+          '点日月 —— 换场景、听环境音',
+          '醒来后记录感受与睡前习惯。小憩单独统计',
           '我睡了 / 我醒了 —— 记录这一晚'
         ]
       },
       {
         page: '星图',
         rows: [
-          '长按格子 —— 补录或修改那一晚',
+          '轻点或长按日期 —— 补录或修改',
           '「作息标准」—— 决定星星颜色和早睡统计',
-          '「✦ 星河」—— 把这个月的夜连成一条河'
+          '「✦ 星河」—— 把这个月的夜连成一条河',
+          '「作息发现」比较最近 30 晚，轻点任意习惯查看两组记录',
+          '「年度宇宙」里可以查看每月概要，保存海报'
         ]
       },
+      {
+        page: '梦屿',
+        rows: ['点开日期下的瓶子读梦，星光标记的是岛上的梦', '点「挂到岛上」收藏，最多挂三场。换下的梦还在原来的日期下。', '在搜索里按日期、标签或类型找梦', '未来信到期后，回到梦屿拆信']
+      },
+      { page:'我的', rows:['在「备份与迁移」里导出与恢复记录','双人晚安需要双方主动加入。不会自动发送睡眠和日记。'] },
       {
         page: '枕边',
         rows: [
@@ -447,6 +455,14 @@ Page({
     this.refresh()
     this.maybeHint()
     try { wx.showTabBar({ animation: false }) } catch (e) {}
+    if(wx.getStorageSync('open_report')){
+      wx.removeStorageSync('open_report')
+      if(this.data.reportTotal)this.openLatest()
+      else this.openLetters()
+    }
+    if(wx.getStorageSync('read_guide')){
+      wx.removeStorageSync('read_guide');this.openGuide()
+    }
   },
 
   onHide() {
@@ -644,7 +660,7 @@ Page({
       confirmColor: '#e05a5a',
       success: function (r) {
         if (!r.confirm) return
-        notesApi.removeNote(id)
+        try { notesApi.removeNote(id) } catch(e){wx.showToast({title:'暂时无法删除，请稍后重试',icon:'none'});return}
         self.refresh()
         self.rebuildDay()
         wx.showToast({ title: '已删除', icon: 'none' })
@@ -702,8 +718,13 @@ Page({
     if (!t) return
     const k = this.data.dateKey
     const editing = this.data.editId
-    if (editing) notesApi.updateNote(editing, t, this.data.mood, k)
-    else notesApi.addNote(t, this.data.mood, k)
+    try {
+      if (editing) notesApi.updateNote(editing, t, this.data.mood, k)
+      else notesApi.addNote(t, this.data.mood, k)
+    } catch (e) {
+      wx.showToast({title:'星语未保存，请检查本机空间',icon:'none'})
+      return
+    }
 
     this.setData({ composeShow: false, draft: '', mood: '', editId: '' })
     this.refresh()

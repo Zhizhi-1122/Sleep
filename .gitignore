@@ -1,0 +1,13 @@
+node_modules/
+server/.data/
+*.sqlite*
+*.db*
+*.log
+*.moon
+.env
+.env.*
+.DS_Store
+project.private.config.json
+*.zip
+/枕星月眠 V2.html
+/web/inline.html

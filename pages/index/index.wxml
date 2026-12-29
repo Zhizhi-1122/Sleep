@@ -1,8 +1,8 @@
 <canvas type="2d" id="sky" class="sky {{isDay ? 'sky-day' : 'sky-night'}}"></canvas>
 
-<view class="orb-hot" style="{{orbStyle}}" bindlongpress="toggleWeather"></view>
-<view class="moon-label" wx:if="{{!isDay && phaseName}}" style="{{moonLabelStyle}}">{{phaseName}}</view>
-<view class="hint" wx:if="{{showHint}}" style="{{hintStyle}}">长按我试试</view>
+<view class="orb-hot" style="{{orbStyle}}" bindlongpress="toggleWeather" bindtap="showScene"></view>
+<view class="moon-label" wx:if="{{!isDay && phaseName && !showHint}}" style="{{moonLabelStyle}}">{{phaseName}}</view>
+<view class="hint {{isDay ? 'light-hint' : ''}}" wx:if="{{showHint}}" style="{{hintStyle}}">点我换风景</view>
 
 <view
   class="page {{isDay ? 'day' : 'night'}} {{intro ? 'intro' : 'intro-fast'}}"
@@ -37,13 +37,16 @@
   </view>
 
   <view class="actions">
-    <button class="btn primary" hover-class="btn-hover" catchtap="onSleep">我睡了</button>
-    <button class="btn ghost" hover-class="ghost-hover" catchtap="onWake">我醒了</button>
+    <button wx:if="{{!ongoing}}" class="btn primary" catchtap="onSleep">我睡了</button>
+    <button wx:else class="btn primary" catchtap="onWake">我醒了</button>
+    <button class="btn ghost" catchtap="showScene">{{sound ? '声景播放中' : '风景与声音'}}</button>
   </view>
-
-  <view class="status" wx:if="{{statusText}}">{{statusText}}</view>
-
-  <view class="dist" wx:if="{{distText}}">{{distText}}</view>
+  <view class="ways" wx:if="{{!ongoing}}">
+    <view catchtap="addYesterday">补记昨晚</view><text>·</text><view catchtap="startNap">小憩一会</view>
+    <block wx:if="{{arrived}}"><text>·</text><view class="arrived" catchtap="toLetters">有信到达 ✦</view></block>
+  </view>
+  <view class="ways" wx:else><text>{{statusText || '先确认上一次记录'}}</text><view catchtap="cancelNight">撤销</view></view>
+  <view class="dist" wx:if="{{distText && !ongoing}}">{{distText}}</view>
 </view>
 
 <view
@@ -108,4 +111,27 @@
     </picker>
     <view class="anom-manual-ok" catchtap="anomalyManual">确定</view>
   </view>
+</view>
+<view wx:if="{{v2Panel}}" class="vwrap {{isDay ? 'vday' : ''}}" catchtap="closeV2">
+  <scroll-view class="vsheet" scroll-y catchtap="noop">
+    <view class="vtop"><view class="vt">{{v2Panel === 'scene' ? '风景与声音' : '醒来的感觉如何？'}}</view><view class="vexit" catchtap="closeV2">{{v2Panel === 'scene' ? '完成' : '跳过'}}</view></view>
+    <block wx:if="{{v2Panel === 'scene'}}">
+      <view class="vdesc">换一片天空，长按日月也能切换晴雨。</view>
+      <view class="vgrid">
+        <view wx:for="{{scenes}}" wx:key="key" class="vist scene-{{item.key}} {{landscape === item.key ? 'chosen' : ''}}" data-id="{{item.key}}" catchtap="chooseScene"><image class="vthumb" mode="aspectFill" src="/images/scenes/{{item.key}}.png"></image><view class="vlegend">{{item.title}}</view></view>
+      </view>
+      <view class="vrow" catchtap="toggleWeather"><text>窗外下雨</text><view class="switch {{weather === 'rain' ? 'on' : ''}}"><view></view></view></view>
+      <view class="vrow"><text>环境音</text><text class="vdesc">{{sound ? '约 ' + left + ' 分钟后停止' : '点选播放，再点停止'}}</text></view>
+      <view class="vribbon"><view wx:for="{{sounds}}" wx:key="key" class="vpill {{sound === item.key ? 'chosen' : ''}}" data-id="{{item.key}}" catchtap="chooseSound">{{sound === item.key ? 'Ⅱ ' : ''}}{{item.title}}</view></view>
+      <view class="vrow"><text>定时关闭</text><view class="vribbon"><view wx:for="{{timers}}" wx:key="*this" class="vmin {{minutes === item ? 'on' : ''}}" data-min="{{item}}" catchtap="chooseTimer">{{item}} 分</view></view></view>
+    </block>
+    <block wx:else>
+      <view class="vdesc">已记录 {{feedbackTitle}} · 以下都可以跳过</view>
+      <view class="vribbon"><view wx:for="{{emotions}}" wx:key="*this" class="vpill {{feeling === index+1 ? 'chosen' : ''}}" data-n="{{index+1}}" catchtap="pickFeeling">{{item}}</view></view>
+      <view class="vrow"><text>睡前这一天做了什么？</text><text class="vdesc">可多选</text></view>
+      <view class="vgrid taggrid"><view wx:for="{{checks}}" wx:key="label" class="vpill {{item.on ? 'chosen' : ''}}" data-i="{{index}}" catchtap="pickHabit">{{item.label}}</view></view>
+      <view class="none-day {{habitsNone?'checked':''}}" catchtap="pickNone">{{habitsNone?'✓':'○'}} 这些都没有</view>
+      <view class="vribbon vbuttons"><view class="vpill" data-next="dream" catchtap="finishMorning">保存并记梦</view><view class="vpill chosen" catchtap="finishMorning">记好了</view></view>
+    </block>
+  </scroll-view>
 </view>

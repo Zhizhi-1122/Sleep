@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:; frame-src 'self' about:; connect-src 'self'; media-src data: blob:; base-uri 'none'; form-action 'none'">
+<title>枕星月眠 V2.1 · 睡眠手记</title>
+<style>/* STYLES */</style>
+</head>
+<body>
+<svg class="defs" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+ <symbol id="moon" viewBox="0 0 24 24"><path d="M20.7 14.1A9.1 9.1 0 0 1 9.8 3a9.2 9.2 0 1 0 10.9 11.1Z"/><path d="M17 3v6m-3-3h6"/></symbol>
+ <symbol id="sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.3"/><path d="M12 1.5V4m0 16v2.5M1.5 12H4m16 0h2.5M4.6 4.6l1.8 1.8m11.2 11.2 1.8 1.8m0-14.8-1.8 1.8M6.4 17.6l-1.8 1.8"/></symbol>
+ <symbol id="clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.3"/><path d="M12 6.5v6l4 2"/></symbol>
+ <symbol id="undo" viewBox="0 0 24 24"><path d="M3 5v6h6"/><path d="M3.7 10a8.4 8.4 0 1 1 1 7"/></symbol>
+ <symbol id="spark" viewBox="0 0 24 24"><path d="M10 3c.9 6.9 2.3 8.5 8 9.8-5.8 1.3-7 2.9-8 9.2-1.1-6.3-2.3-8.2-8-9.2C7.8 11.7 9.1 10.1 10 3Z"/><path d="M19 2v6m-3-3h6"/></symbol>
+ <symbol id="expand" viewBox="0 0 24 24"><path d="M3.5 9V4h5m7 0h5v5m0 6v5h-5m-7 0h-5v-5"/></symbol>
+ <symbol id="shrink" viewBox="0 0 24 24"><path d="M9 3v6H3m18 0h-6V3m0 18v-6h6M3 15h6v6"/></symbol>
+ <symbol id="close" viewBox="0 0 24 24"><path d="M6 6l12 12M6 18 18 6"/></symbol>
+ <symbol id="arrow" viewBox="0 0 24 24"><path d="M6 18 18 6M7 6h11v11"/></symbol>
+ <symbol id="fast" viewBox="0 0 24 24"><path d="m4 5 8 7-8 7Zm9 0 8 7-8 7Z"/></symbol>
+</svg>
+<canvas id="lake" aria-hidden="true"></canvas>
+<div class="ambient"></div>
+<main id="stage">
+  <aside id="side" aria-label="预览设置">
+    <button id="done" aria-label="收起设置"><svg><use href="#close"/></svg></button>
+    <header>
+      <svg class="emblem" aria-hidden="true" viewBox="0 0 72 63">
+       <path fill="currentColor" stroke="none" d="M35 4a25.9 25.9 0 1 0 25 36A28 28 0 0 1 35 4Z"/>
+       <path stroke="currentColor" stroke-width=".9" d="M3 49c2 8 20 5 39-3S73 27 68 22c-1.5-1.5-5-2.2-10-1.5M7 42q-5 4-4 7"/>
+       <path fill="currentColor" stroke="none" d="M47 10q.8 9 8 10-7 .6-8 10-1-9-8-10 7-1 8-10M58 3q.5 5 5 5-4.5.8-5 6-.5-5.2-5-6 4.5 0 5-5"/>
+       <circle cx="67" cy="34" r="1.2" fill="currentColor"/><circle cx="34" cy="57" r="1" fill="currentColor"/>
+      </svg>
+      <h1>枕星月眠</h1>
+      <p>把每一个夜晚，连成一条星河。</p>
+    </header>
+    <section class="controls">
+      <div class="line"><span>数据来源</span><button id="reset"><svg><use href="#undo"/></svg>重置示例</button></div>
+      <div class="segment" aria-label="数据来源" role="group">
+        <button data-source="demo" aria-pressed="true">示例数据</button>
+        <button data-source="own" aria-pressed="false">本地记录</button>
+      </div>
+      <div id="sim">
+        <div class="line"><span>预览时间</span><button class="advance" hidden><svg><use href="#fast"/></svg>快进 8 小时</button></div>
+        <div class="segment" aria-label="预览时间" role="group">
+          <button data-time="day"><svg><use href="#sun"/></svg>白天</button>
+          <button data-time="night" aria-pressed="true"><svg><use href="#moon"/></svg>夜晚</button>
+          <button data-time="live"><svg><use href="#clock"/></svg>实时</button>
+        </div>
+      </div>
+      <p id="privacy" hidden></p>
+      <div class="tip"><svg><use href="#spark"/></svg><span id="tip"></span></div>
+    </section>
+    <footer>V2.1 &nbsp; · &nbsp; 原作 黄齐家 <b></b> <a href="https://github.com/Zhizhi-1122/Sleep" target="_blank" rel="noopener noreferrer">原作源码<svg><use href="#arrow"/></svg></a></footer>
+  </aside>
+  <section id="device" aria-label="枕星月眠小程序">
+    <div id="screen">
+      <div id="status">
+        <button id="mobileInfo" aria-label="打开预览设置"><span id="time"></span><span id="dataBadge">示例</span></button>
+        <button class="advance" hidden><svg><use href="#fast"/></svg>快进 8 小时</button>
+        <div class="capsule">
+          <button id="more" title="预览设置和操作说明" aria-label="预览设置和操作说明"><svg viewBox="0 0 24 24" fill="currentColor" stroke="none"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2.5"/><circle cx="19" cy="12" r="2"/></svg></button>
+          <i></i>
+          <button id="focus" title="专注预览" aria-label="专注预览"><svg><use href="#expand"/></svg></button>
+        </div>
+      </div>
+      <iframe title="枕星月眠" id="mini"></iframe>
+      <nav id="tabs" aria-label="小程序导航"></nav>
+    </div>
+  </section>
+</main>
+<div id="shade" hidden></div>
+<dialog id="help" aria-labelledby="help-title">
+ <button class="dismiss" aria-label="关闭"><svg><use href="#close"/></svg></button>
+ <h2 id="help-title">体验指南</h2>
+ <p><strong>望月</strong> 点月亮换场景，长按切换晴雨。用示例打卡后，快进 8 小时再醒来，记录晨间感受。</p>
+ <p><strong>星图</strong> 轻点日期补录或修改。看看作息类型和生活习惯之间的联系，还可以保存年度海报。</p>
+ <p><strong>梦屿</strong> 点开日期下的梦瓶，收藏的梦会挂到岛上。<strong>枕边</strong> 收录星语、夜相和每周来信。</p>
+ <p><strong>我的</strong> 备份数据、连接私有服务或与另一台设备互道晚安。联网功能需主动开启。</p>
+ <p class="note">示例数据为虚构，刷新即重置。本地记录保存在当前浏览器，手动导入或同步前请先备份。与微信记录相互独立。</p>
+ <button class="confirm">知道了</button>
+</dialog>
+<dialog id="question" aria-labelledby="q-title">
+ <h2 id="q-title">重置示例数据？</h2>
+ <p>本次对示例的改动会清除。本地记录不受影响。</p>
+ <div class="confirmRow"><button id="cancel">取消</button><button id="yes" class="confirm">重置</button></div>
+</dialog>
+<script>/* SCRIPTS */</script>
+</body>
+</html>

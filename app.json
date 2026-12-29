@@ -2,11 +2,11 @@
   "pages": [
     "pages/index/index",
     "pages/stats/stats",
-    "pages/read/read"
+    "pages/dream/dream",
+    "pages/read/read",
+    "pages/me/me"
   ],
-
   "lazyCodeLoading": "requiredComponents",
-  
   "window": {
     "navigationStyle": "custom",
     "backgroundColor": "#080e1c",
@@ -31,10 +31,22 @@
         "selectedIconPath": "images/tab/chart-on.png"
       },
       {
+        "pagePath": "pages/dream/dream",
+        "text": "梦屿",
+        "iconPath": "images/tab/dream.png",
+        "selectedIconPath": "images/tab/dream-on.png"
+      },
+      {
         "pagePath": "pages/read/read",
         "text": "枕边",
         "iconPath": "images/tab/bed.png",
         "selectedIconPath": "images/tab/bed-on.png"
+      },
+      {
+        "pagePath": "pages/me/me",
+        "text": "我的",
+        "iconPath": "images/tab/me.png",
+        "selectedIconPath": "images/tab/me-on.png"
       }
     ]
   },

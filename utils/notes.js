@@ -32,7 +32,7 @@ function getNotes() {
   try { return wx.getStorageSync(KEY) || [] } catch (e) { return [] }
 }
 function setNotes(l) {
-  try { wx.setStorageSync(KEY, l) } catch (e) {}
+  wx.setStorageSync(KEY, l)
 }
 
 function addNote(text, mood, dateKey) {

@@ -11,7 +11,7 @@
     <view class="head-fixed">
     <view class="top">
       <view class="title">枕边</view>
-      <view class="h-sub" wx:if="{{nightCount > 0}}">第 {{nightCount}} 晚</view>
+      <view class="h-sub" bindtap="openGuide">使用说明 ›</view>
     </view>
   </view>
 
@@ -19,7 +19,7 @@
 
     <!-- 夜相 -->
     <view class="sec-head first">
-      <text class="sec-title">夜 相</text>
+      <text class="sec-title">夜 相</text><text class="sec-note">共 {{nightCount}} 晚</text>
     </view>
 
     <view class="card portrait-card" bindtap="openPortrait">
@@ -145,6 +145,11 @@
     </view>
 
     <view class="ps-list">
+      <view class="px-dist" wx:if="{{p.ready}}">
+        <view class="px-row" wx:for="{{p.distribution}}" wx:key="index">
+          <text>{{item.bed}} · {{item.dur}}</text><view class="px-bar"><view style="width:{{item.pct}}%"></view></view><text>{{item.pct}}%</text>
+        </view>
+      </view>
       <view class="ps-item {{index === avatarKey ? 'on' : ''}}" wx:for="{{types}}" wx:key="key">
         <text class="ps-item-name">{{item.name}}</text>
         <text class="ps-item-desc">{{item.desc}}</text>
@@ -152,7 +157,7 @@
     </view>
 
     <view class="ps-note" wx:if="{{p.ready}}">
-      由最近 {{p.total}} 晚的入睡时间与时长做 KMeans 聚类（k={{p.k}}）得出。记录越多，它越准。
+      由最近 {{p.total}} 晚的入睡时间与时长做 KMeans 聚类（k={{p.k}}）得出。仅描述已记录的作息，不判断睡眠质量。
     </view>
     <view class="ps-guide" bindtap="openGuide">使用说明 ›</view>
     <view class="ps-close" bindtap="closePortrait">收起</view>

@@ -2,6 +2,7 @@ const KEY = 'user_settings'
 const DEFAULTS = { earlySleep: 23 * 60 + 30, earlyWake: 7 * 60 + 30 }
 const DAY_START = 5 * 60 + 30
 const DAY_END = 18 * 60
+const {bedOffset} = require('./store.js')
 
 function pad(n) { return n < 10 ? '0' + n : '' + n }
 
@@ -9,14 +10,20 @@ function getSettings() {
   let s = {}
   try { s = wx.getStorageSync(KEY) || {} } catch (e) {}
   return {
-    earlySleep: typeof s.earlySleep === 'number' ? s.earlySleep : DEFAULTS.earlySleep,
-    earlyWake: typeof s.earlyWake === 'number' ? s.earlyWake : DEFAULTS.earlyWake
+    earlySleep: validMinute(s.earlySleep) ? s.earlySleep : DEFAULTS.earlySleep,
+    earlyWake: validMinute(s.earlyWake) ? s.earlyWake : DEFAULTS.earlyWake
   }
 }
 
 function setSettings(s) {
-  wx.setStorageSync(KEY, { earlySleep: s.earlySleep, earlyWake: s.earlyWake })
+  const old=getSettings()
+  wx.setStorageSync(KEY, {
+    earlySleep: validMinute(s.earlySleep) ? s.earlySleep : old.earlySleep,
+    earlyWake: validMinute(s.earlyWake) ? s.earlyWake : old.earlyWake
+  })
 }
+
+function validMinute(n) { return Number.isInteger(n) && n>=0 && n<1440 }
 
 function minToText(m) {
   const h = Math.floor(m / 60) % 24
@@ -28,22 +35,14 @@ function textToMin(t) {
   return (Number(p[0]) || 0) * 60 + (Number(p[1]) || 0)
 }
 
-function bedOffset(ts) {
-  const d = new Date(ts)
-  let m = d.getHours() * 60 + d.getMinutes() - 18 * 60
-  if (m < 0) m += 1440
-  return m
-}
-
-function standardOffset() {
-  const s = getSettings()
+function standardOffset(s=getSettings()) {
   let t = s.earlySleep - 18 * 60
   if (t < 0) t += 1440
   return t
 }
 
-function earlyDelta(ts) {
-  return bedOffset(ts) - standardOffset()
+function earlyDelta(ts,s) {
+  return bedOffset(ts) - standardOffset(s)
 }
 
 function isDayBed(ts) {
@@ -53,19 +52,18 @@ function isDayBed(ts) {
 }
 
 // 白天入睡永远不算晚睡
-function isLateNight(ts) {
+function isLateNight(ts,s) {
   if (isDayBed(ts)) return false
-  return earlyDelta(ts) > 0
+  return earlyDelta(ts,s) > 0
 }
 
 // 白天入睡也不算「早睡」（不进统计）
-function isEarlySleep(ts) {
+function isEarlySleep(ts,s) {
   if (isDayBed(ts)) return false
-  return !isLateNight(ts)
+  return earlyDelta(ts,s)<=0
 }
 
-function isEarlyWake(ts) {
-  const s = getSettings()
+function isEarlyWake(ts,s=getSettings()) {
   const d = new Date(ts)
   return d.getHours() * 60 + d.getMinutes() <= s.earlyWake
 }

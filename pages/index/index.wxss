@@ -26,6 +26,7 @@
 .moon-label {
   position: fixed;
   z-index: 31;
+  text-align:center;width:52px;pointer-events:none;
   font-family: "Songti SC", "STSong", serif;
   font-size: 20rpx;
   letter-spacing: 3rpx;
@@ -37,7 +38,7 @@
   z-index: 31;
   font-size: 20rpx;
   letter-spacing: 2rpx;
-  color: rgba(255, 255, 255, 0.32);
+  color: #ffe1a4;width:76px;text-align:center;pointer-events:none;
   animation: hintFade 2.5s ease both;
 }
 
@@ -450,3 +451,44 @@
   font-weight: 600;
   background: linear-gradient(135deg, #f7dfae, #e8b96f);
 }
+.page .head{max-width:74%}
+.greet-sub{line-height:1.55}
+.page .poem{margin-top:72rpx}
+.page .poem-body{padding:10rpx 18rpx 32rpx}
+.page .poem-text{font-size:40rpx;line-height:1.85}
+.page .last{margin-top:52rpx}
+.page .dist{margin-top:22rpx;font-size:21rpx;letter-spacing:2rpx;color:var(--muted)}
+.page .actions{margin-top:34rpx}
+.ways{display:flex;justify-content:center;align-items:center;gap:8rpx;margin-top:18rpx;font-size:24rpx;color:var(--muted)}
+.ways view{padding:18rpx 14rpx}
+.arrived{color:#f3cf90}.page.day .arrived{color:#8a622d}
+.vwrap{position:fixed;inset:0;z-index:90;background:rgba(2,8,20,.6);display:flex;align-items:flex-end;--surface:#131f38;--main:#f6e7ca;--sub:#a4b4d1;--soft:#ffffff0c;--rule:#ffffff18}
+.vday{--surface:#f6f4ee;--main:#243751;--sub:#536a85;--soft:#31497c0a;--rule:#334c6c18}
+.vsheet{width:100%;max-height:91vh;box-sizing:border-box;padding:42rpx 38rpx calc(50rpx + env(safe-area-inset-bottom));background:var(--surface);color:var(--main);border-radius:42rpx 42rpx 0 0;animation:sheetUp .28s both}
+.vtop,.vrow,.vribbon{display:flex;align-items:center;justify-content:space-between;gap:12rpx}
+.vtop{margin-bottom:10rpx}.vt{font-family:"Songti SC",SimSun,serif;font-size:39rpx;letter-spacing:2rpx}
+.vexit{padding:12rpx;font-size:26rpx;color:var(--sub)}
+.vdesc{font-size:23rpx;color:var(--sub);line-height:1.65}
+.vrow{font-size:27rpx;margin:34rpx 0 8rpx}
+.vgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14rpx;margin-top:28rpx}
+.vist,.vpill{padding:22rpx 0;text-align:center;font-size:25rpx;border-radius:21rpx;box-sizing:border-box;background:var(--soft);border:2rpx solid var(--rule)}
+.vist{position:relative;overflow:hidden;isolation:isolate;height:152rpx;padding:0;color:#fff}
+.vthumb{display:block;width:100%;height:100%;object-fit:cover;pointer-events:none}
+.vlegend{position:absolute;inset:auto 0 0;font-size:26rpx;letter-spacing:3rpx;line-height:46rpx;background:linear-gradient(transparent,#071428bd);padding:28rpx 0 5rpx;text-shadow:0 2rpx 7rpx #0d142c}
+.vist.chosen .vlegend{color:#ffe4b5}
+.vist.chosen::after{content:"✓";position:absolute;right:10rpx;top:10rpx;border-radius:50%;width:32rpx;height:32rpx;background:#f8dda0;color:#14203c;line-height:32rpx;text-align:center;font-size:22rpx}
+.vist.scene-aurora{background:linear-gradient(155deg,#173051,#446c72,#212e59)}
+.vist.scene-sea{background:linear-gradient(150deg,#668899,#295181)}
+.vist.scene-forest{background:linear-gradient(145deg,#436061,#0b2f3e)}
+.vist.scene-snow{background:linear-gradient(160deg,#8aa8c3,#425271)}
+.vist.scene-city{background:linear-gradient(145deg,#835b62,#1f2945)}
+.vist.scene-sky{background:linear-gradient(145deg,#394677,#091226)}
+.vist.chosen{border-color:#f3ce8c;box-shadow:0 0 24rpx #f6d49830}
+.vrow+.vribbon,.vdesc+.vribbon{margin-top:22rpx}
+.vpill{padding:22rpx 4rpx;flex:1;white-space:nowrap}.vpill.chosen,.switch.on{background:#f1cc90;color:#1c263f}
+.vmin{font-size:24rpx;color:var(--sub);padding:16rpx 12rpx}.vmin.on{color:var(--main);border-bottom:2rpx solid #d5a351}
+.switch{width:82rpx;height:48rpx;padding:6rpx;border-radius:40rpx;background:var(--rule)}.switch view{width:36rpx;height:36rpx;border-radius:50%;background:#fff;box-shadow:0 2rpx 6rpx #0002}.switch.on view{margin-left:auto}
+.vbuttons{margin-top:38rpx}.vbuttons .vpill{border-radius:80rpx;font-size:28rpx}
+.vwrap .taggrid{margin-top:16rpx}
+
+.light-hint{color:#775421}.none-day{font-size:25rpx;padding:22rpx 0 4rpx;color:var(--sub)}.none-day.checked{color:var(--main);font-weight:600}

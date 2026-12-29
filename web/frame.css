@@ -1,0 +1,71 @@
+/* Web equivalents of the built-in mini program elements. */
+html,body{margin:0;padding:0;overscroll-behavior:none;overflow-x:hidden}
+body {font:16px/1.45 -apple-system,"PingFang SC","Microsoft YaHei UI","Microsoft YaHei",sans-serif}
+body.blocked {overflow:hidden}
+* {box-sizing:border-box;scrollbar-width:none;-webkit-tap-highlight-color:transparent}
+*::-webkit-scrollbar{display:none}
+view,scroll-view,canvas{display:block}
+block {display:contents}
+text{display:inline}
+main{user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+button,input,textarea{appearance:none;color:inherit;font:inherit;border:0;outline:none;min-width:0}
+button, input,textarea,picker {touch-action:manipulation}
+button:focus-visible,[tabindex]:focus-visible,picker:focus-within,input:focus-visible,textarea:focus-visible{outline:2px solid #c9954d;outline-offset:2px}
+input,textarea{width:100%;resize:none;user-select:text;-webkit-user-select:text}
+textarea{display:block;field-sizing:content}
+picker {display:block;position:relative;cursor:pointer}
+picker input{position:absolute;inset:0;height:100%;width:100%;cursor:pointer;opacity:0}
+picker input::-webkit-calendar-picker-indicator{position:absolute;inset:0;width:100%;height:100%;cursor:pointer}
+scroll-view[scroll-y]{overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain}
+scroll-view[scroll-x]{overflow-x:auto;overflow-y:hidden;cursor:grab;touch-action:pan-x pan-y}
+scroll-view[scroll-x]:active{cursor:grabbing}
+[data-press],.vn-star{cursor:pointer}
+button[data-press]:hover,.btn:hover,.reason-chip:hover,.write-btn:hover,.settings-btn:hover,.galaxy-btn:hover,.last:hover,.report-entry:hover,.portrait-card:hover{filter:brightness(1.12)}
+button[data-press]:active,.btn:active,.last:active,.reason-chip:active{opacity:.8}
+body[data-screen=index] .page{padding-bottom:54rpx}
+body[data-screen=index] .poem-text{text-wrap:balance}
+body[data-screen=index] .moon-label,body[data-screen=index] .hint{pointer-events:none}
+body[data-screen=index] .toast {bottom:20px;width:fit-content;max-width:95%;margin:auto;padding:10px 18px;border-radius:20px;background:rgba(9,16,31,.96);box-shadow:0 3px 16px #0002;letter-spacing:1px}
+body[data-screen=index] .toast.day {background:rgba(255,252,244,.97)}
+body[data-screen=index] .reason-input::placeholder{color:#fff8}
+body[data-screen=index] .time-pill {padding:8px 12px;color:#f9d798;border-radius:12px;background:#ffffff14;white-space:nowrap}
+body[data-screen=stats] .slot {height: min(23%,105rpx)}
+body[data-screen=stats] .slot:hover .star-wrap{transform:scale(1.16)}
+body[data-screen=stats] .slot-day {pointer-events:none}
+body[data-screen=read] .sheet, .composer,.reason-sheet,.anom-sheet {overflow:auto;max-height:94vh}
+body[data-screen=read] .day-text,.lt-para{overflow-wrap:anywhere;white-space:pre-wrap}
+body[data-screen=read] .lt-frame{pointer-events:none}
+body[data-screen=read] .lt-sign{padding-right:92rpx}
+body[data-screen=read] .lt-wax{position:relative;margin:-54rpx 0 -12rpx auto;bottom:auto;right:auto}
+body[data-screen=read] .letter-bar{background:#091529ee;border:1px solid #ffffff20;border-radius:24px;padding:4px 10px}
+body[data-screen=read] .root.day .letter-bar{background:#f6f1e8f5}
+body[data-screen=read] .ls-mask{backdrop-filter:blur(5px)}
+body.blocked .hint{display:none}
+body[data-screen=read] .cp-input::placeholder {color:#95a3bf}
+body[data-screen=read] .root.day .cp-input::placeholder{color:#788599}
+body[data-screen=read] .vn-star{cursor:pointer}
+body[data-screen=read] .vn-star:hover{filter:brightness(1.5)}
+body[data-screen=read] .full-body{min-height:0}
+body[data-screen=index] .poem-text,body[data-screen=read] .lt-para{-webkit-font-smoothing:antialiased}
+@media (min-aspect-ratio: 56/100) {
+ body[data-screen=index] .dist{margin-top:46rpx}
+ body[data-screen=index] .poem{margin-top:72rpx}
+ body[data-screen=index] .last{margin-top:54rpx}
+ body[data-screen=index] .actions{margin-top:36rpx}
+}
+@media (min-aspect-ratio: 63/100) {
+ body[data-screen=index] .dist{margin-top:35rpx}
+ body[data-screen=index] .page{padding-top:44px !important}
+ body[data-screen=index] .poem{margin-top:60rpx}
+ body[data-screen=index] .poem-text{line-height:1.7;font-size:39rpx}
+ body[data-screen=index] .last{margin-top:42rpx}
+}
+@media (prefers-reduced-motion:reduce){
+ *,*::before,*::after{animation-duration:1ms!important;animation-delay:0s!important;animation-iteration-count:1!important;transition-duration:1ms!important}
+}
+
+[selectable],[user-select="true"]{user-select:text;-webkit-user-select:text;-webkit-touch-callout:default}
+button:disabled{opacity:.55;cursor:wait}
+
+body[data-screen=read] .ps-item-desc,body[data-screen=read] .ps-note{color:#99abca}
+body[data-screen=read] .root.day .ps-item-desc,body[data-screen=read] .root.day .ps-note{color:#5a708d}

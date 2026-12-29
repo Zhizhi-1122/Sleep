@@ -1,6 +1,8 @@
 const store = require('../../utils/store.js')
 const settings = require('../../utils/settings.js')
 const theme = require('../../utils/theme.js')
+const insights = require('../../utils/insights.js')
+const atlas = require('./atlas.js')
 const app = getApp()
 const tapfx = require('../../utils/tapfx.js')
 
@@ -60,9 +62,11 @@ function buildNightTimes(key, sleepMin, wakeMin) {
     base.getFullYear(), base.getMonth(), base.getDate() + dayAfter,
     Math.floor(sleepMin / 60), sleepMin % 60, 0, 0
   ).getTime()
-  let w = wakeMin
-  if (w <= sleepMin) w += 1440
-  return { sleepAt: s, wakeAt: s + (w - sleepMin) * 60000, durationMin: w - sleepMin }
+  const w = new Date(
+    base.getFullYear(), base.getMonth(), base.getDate() + dayAfter + (wakeMin<=sleepMin?1:0),
+    Math.floor(wakeMin / 60), wakeMin % 60, 0, 0
+  ).getTime()
+  return { sleepAt:s, wakeAt:w, durationMin:Math.round((w-s)/60000) }
 }
 
 /* ── 星河参数 ── */
@@ -186,7 +190,6 @@ Page({
     rows: 5,
     fieldStyle: '',
     recordCount: 0,
-    anomalyCount: 0,
     insight: '',
 
     bubble: { show: false, left: '50%', top: '50%', transform: '', bed: '', wake: '', dur: '' },
@@ -203,7 +206,24 @@ Page({
     galaxyShow: false,
     galaxyEmpty: false,
     tapFx: [],
-    editHint: false
+    feelings:insights.FEELINGS,
+    insightView:false,
+    analysis:insights.annotate([]),
+    showAllHabits:false,
+    sections:{},
+    modeOpen:-1,
+    napText:'',
+    estimateCount:0,
+    universeShow:false,
+    universeYear:0,
+    yearSelected:-1,
+    canNextYear:false,
+    selectedTitle:'',
+    selectedMessage:'',
+    selectedFuture:false,
+    yearRecords:0,
+    savingPoster:false,
+    posterError:false
   },
 
   onLoad() {
@@ -223,17 +243,63 @@ Page({
     } catch (e) {}
   },
 
-  onShow() { this.build(); this.maybeHint() },
-  onHide() { 
-    this.setData({ tapFx: [], editHint: false })
-    this.stopGalaxy()  
-    if (this.data.galaxyShow) {
-    this.setData({ galaxyShow: false })
+  onShow() {
+    const marked = wx.getStorageSync('add_yesterday')
+    if (marked) {
+      wx.removeStorageSync('add_yesterday')
+      const yesterday = new Date()
+      yesterday.setDate(yesterday.getDate()-1)
+      yesterday.setHours(12,0,0,0)
+      const key=store.nightKey(yesterday)
+      this.setData({year:yesterday.getFullYear(),month:yesterday.getMonth(),insightView:false})
+      this.build()
+      this.editKey(key)
+    } else this.build()
+  },
+  onHide() {
+    this.stopGalaxy()
+    this.stopUniverse()
     this._galaxyAnim = null
     this._galaxyRunning = false
-    try { wx.showTabBar({ animation: false }) } catch (e) {}
-  } },
-  onUnload() { this.stopGalaxy() },
+    this.setData({tapFx:[], galaxyShow:false, universeShow:false, edit:{show:false},
+      showSettings:false, bubble:{show:false}, savingPoster:false})
+    try { wx.showTabBar({ animation:false }) } catch(e) {}
+  },
+  onUnload() {
+    this.stopGalaxy()
+    this.stopUniverse()
+  },
+
+  selectView(e) {
+    this.closeBubble()
+    const insightView=e.currentTarget.dataset.key==='find'
+    if(insightView===this.data.insightView)return
+    this.setData({insightView,sections:{},showAllHabits:false,modeOpen:-1})
+  },
+  toggleSection(e) {
+    const key=e.currentTarget.dataset.key
+    const sections=Object.assign({}, this.data.sections)
+    sections[key]=!sections[key]
+    this.setData({sections})
+  },
+  explainStats(){
+    const estimates=this.data.analysis.estimates
+    const lines=[
+      '取最近 30 个有记录的夜晚。凌晨 4 点前入睡算前一晚，同一晚取最长的一觉。',
+      '小憩、不足 20 分钟或超过 16 小时的记录不参与统计。',
+      '只比较已填写的项目。两组各满 3 次才显示入睡差异，无法据此判断原因。',
+      '两组各填满 3 次晨间感受后，习惯详情会列出感觉不错的次数。'
+    ]
+    if(estimates)lines.push('本次含 '+estimates+' 晚估算记录。')
+    wx.showModal({title:'统计说明',content:lines.join('\n\n'),showCancel:false,confirmText:'知道了'})
+  },
+  seeMode(e) {
+    const value=Number(e.currentTarget.dataset.i)
+    this.setData({modeOpen:this.data.modeOpen===value?-1:value})
+  },
+  flipHabits() {
+    this.setData({showAllHabits:!this.data.showAllHabits})
+  },
 
   noop() {},
   onPageTap(e) {
@@ -264,16 +330,6 @@ Page({
     } catch (e) {}
   },
 
-  maybeHint() {
-    if (wx.getStorageSync('hint_stats_edit')) return
-    const self = this
-    this.setData({ editHint: true })
-    setTimeout(function () {
-      self.setData({ editHint: false })
-      try { wx.setStorageSync('hint_stats_edit', 1) } catch (e) {}
-    }, 4300)
-  },
-
   build() {
     const now = new Date()
     const vy = this.data.year, vm = this.data.month
@@ -286,12 +342,20 @@ Page({
     const prefix = vy + '-' + pad(vm + 1)
     const monthNights = nightsList.filter(n => n.nightKey.indexOf(prefix) === 0)
 
-    const month = this.buildMonth(monthNights, vy, vm, now)
-    const stats = this.buildStats(monthNights)
+    const naps = store.naps(all).filter(r=>store.nightKey(r.sleepAt).startsWith(prefix))
+    const napText = naps.length ? '另有 '+naps.length+' 次小睡，共 '+store.fmtDur(naps.reduce((a,r)=>a+r.durationMin,0))+'。未并入夜晚统计。':''
+    const month = this.buildMonth(monthNights, vy, vm, now, s)
+    const stats = this.buildStats(monthNights, s)
     const insight = this.buildInsight(nightsList, monthNights, now, isCurrent)
 
     this.setData({
       isDay,
+      analysis:insights.annotate(nightsList),
+      sections:{},
+      showAllHabits:false,
+      modeOpen:-1,
+      napText,
+      estimateCount:monthNights.filter(r=>r.estimated).length,
       monthLabel: vy + ' 年 ' + (vm + 1) + ' 月',
       canNext: !isCurrent,
       stats,
@@ -308,7 +372,7 @@ Page({
     this.applyTabBar(isDay)
   },
 
-  buildMonth(monthNights, vy, vm, now) {
+  buildMonth(monthNights, vy, vm, now, prefs) {
     const daysInMonth = new Date(vy, vm + 1, 0).getDate()
     const firstDow = (new Date(vy, vm, 1).getDay() + 6) % 7
     const rows = Math.ceil((firstDow + daysInMonth) / 7)
@@ -331,12 +395,12 @@ Page({
         left: ((col + 0.5) / 7 * 100).toFixed(2) + '%',
         top: ((row + 0.5) / rows * 100).toFixed(2) + '%',
         hasRecord: !!rec,
-        isToday: key === todayKey,
+        isToday: key === todayKey, future:key>todayKey,
         size: 0, ring: 26, color: '#ffffff', glow: 'rgba(255,255,255,0.2)'
       }
 
       if (rec) {
-        const rgb = colorForDelta(settings.earlyDelta(rec.sleepAt))
+        const rgb = colorForDelta(settings.earlyDelta(rec.sleepAt,prefs))
         cell.size = sizeFor(rec.durationMin)
         cell.ring = cell.size + 16
         cell.color = 'rgb(' + rgb[0] + ',' + rgb[1] + ',' + rgb[2] + ')'
@@ -347,7 +411,7 @@ Page({
     return { cells, rows }
   },
 
-  buildStats(monthNights) {
+  buildStats(monthNights,prefs) {
     if (!monthNights.length) {
       return { avgBed: '—', avgWake: '—', avgDur: '—', earlyCount: '—' }
     }
@@ -357,7 +421,7 @@ Page({
       bedSum += store.bedOffset(r.sleepAt)
       wakeSum += wakeOffset(r.wakeAt)
       durSum += r.durationMin
-      if (settings.isEarlySleep(r.sleepAt)) early++
+      if (settings.isEarlySleep(r.sleepAt,prefs)) early++
     })
     return {
       avgBed: labelFromOffset(bedSum / n),
@@ -368,7 +432,7 @@ Page({
   },
 
   buildInsight(allNights, monthNights, now, isCurrent) {
-    if (!monthNights.length) return '这个月还没有记录。'
+    if (!monthNights.length) return '点一个过去的日期，补上想记住的夜晚。'
 
     if (isCurrent) {
       const todayKey = store.nightKey(now.getTime())
@@ -389,10 +453,15 @@ Page({
         if (today.durationMin === minDur) return '今天是这个月睡得最短的一晚。'
       }
 
-      const t = now.getTime()
-      const last7 = allNights.filter(n => n.sleepAt >= t - 7 * 86400000)
-      const prev7 = allNights.filter(n => n.sleepAt >= t - 14 * 86400000 && n.sleepAt < t - 7 * 86400000)
-      if (last7.length >= 2 && prev7.length >= 2) {
+      const end=store.keyDate(todayKey)
+      const one=new Date(end.getFullYear(),end.getMonth(),end.getDate()+1)
+      const boundaries=[0,7,14].map(n=>new Date(one.getFullYear(),one.getMonth(),one.getDate()-n).getTime())
+      const range=(a,b)=>allNights.filter(r=>{
+        const t=store.keyDate(r.nightKey).getTime()
+        return t>=boundaries[a] && t<boundaries[b]
+      })
+      const last7=range(1,0),prev7=range(2,1)
+      if (last7.length >= 3 && prev7.length >= 3) {
         let a = 0, b = 0
         last7.forEach(n => { a += store.bedOffset(n.sleepAt) })
         prev7.forEach(n => { b += store.bedOffset(n.sleepAt) })
@@ -409,7 +478,7 @@ Page({
       if (store.bedOffset(n.sleepAt) < store.bedOffset(earliest.sleepAt)) earliest = n
       if (n.durationMin > longest.durationMin) longest = n
     })
-    return '这个月你最早在 ' + new Date(earliest.sleepAt).getDate() + ' 号 ' +
+    return '这个月你最早在 ' + store.keyDate(earliest.nightKey).getDate() + ' 号 ' +
            store.fmtTime(earliest.sleepAt) + ' 入睡，最长的一觉睡了 ' +
            store.fmtDur(longest.durationMin) + '。'
   },
@@ -430,144 +499,154 @@ Page({
   },
 
   tapStar(e) {
-    if (this._longPressed) { this._longPressed = false; return }
-    const i = Number(e.currentTarget.dataset.i)
-    const cell = this.data.cells[i]
-    if (!cell || !cell.hasRecord) return
-
-    if (this.data.bubble.show) {
-      this.setData({ bubble: { show: false, left: '50%', top: '50%', transform: '', bed: '', wake: '', dur: '' } })
+    const i=Number(e.currentTarget.dataset.i)
+    const cell=this.data.cells[i]
+    if(!cell)return
+    if(this._longPressed===cell.key){this._longPressed=false;return}
+    if(this.data.bubble.show && this.data.bubble.id===cell.key){
+      this.closeBubble()
       return
     }
-
-    const rec = store.nights(store.getRecords()).find(n => n.nightKey === cell.key)
-    if (!rec) return
-
-    let leftPct = (cell.col + 0.5) / 7 * 100
-    leftPct = Math.max(18, Math.min(82, leftPct))
-    const rows = this.data.rows
-    const topPct = (cell.row + 0.5) / rows * 100
-    const isTopRow = cell.row === 0
-
-    this.setData({
-      bubble: {
-        show: true,
-        left: leftPct.toFixed(2) + '%',
-        top: isTopRow ? (topPct + 4).toFixed(2) + '%' : (topPct - 4).toFixed(2) + '%',
-        transform: isTopRow ? 'translate(-50%, 0)' : 'translate(-50%, -100%)',
-        bed: store.fmtTime(rec.sleepAt),
-        wake: store.fmtTime(rec.wakeAt),
-        dur: store.fmtDur(rec.durationMin)
-      }
-    })
+    if(!cell.hasRecord){this.editKey(cell.key);return}
+    const rec=store.nights().find(n=>n.nightKey===cell.key)
+    if(!rec)return
+    const left=Math.max(25,Math.min(75,(cell.col+.5)/7*100))
+    const top=(cell.row+.5)/this.data.rows*100
+    const down=cell.row<=1
+    this.setData({bubble:{
+      show:true,id:cell.key,
+      left:left.toFixed(2)+'%',
+      top:(top+(down?6:-6)).toFixed(2)+'%',
+      transform:down?'translate(-50%,0)':'translate(-50%,-100%)',
+      bed:store.fmtTime(rec.sleepAt),wake:store.fmtTime(rec.wakeAt),
+      dur:store.fmtDur(rec.durationMin),estimated:!!rec.estimated,
+      feeling:insights.hasFeeling(rec)?insights.FEELINGS[rec.feeling-1]:''
+    }})
   },
-
-  closeBubble() {
-    if (!this.data.bubble.show) return
-    this.setData({ bubble: { show: false, left: '50%', top: '50%', transform: '', bed: '', wake: '', dur: '' } })
+  closeBubble(){
+    if(this.data.bubble.show)this.setData({bubble:{show:false}})
   },
-
-  longStar(e) {
-    this._longPressed = true
+  editSelected(){
+    if(this.data.bubble.show)this.editKey(this.data.bubble.id)
+  },
+  longStar(e){
+    const cell=this.data.cells[Number(e.currentTarget.dataset.i)]
+    if(!cell)return
+    this._longPressed=cell.key
+    this.editKey(cell.key)
+    setTimeout(()=>{this._longPressed=false},500)
+  },
+  editKey(key){
     this.closeBubble()
-    const i = Number(e.currentTarget.dataset.i)
-    const cell = this.data.cells[i]
-    if (!cell) return
-    if (!cell.hasRecord) { this.openAdd(cell.key); return }
-
-    const rec = store.nights(store.getRecords()).find(n => n.nightKey === cell.key)
-    if (!rec) return
-    this.setData({
-      edit: {
-        show: true, isNew: false, id: rec.id, nightKey: cell.key,
-        sleepText: store.fmtTime(rec.sleepAt),
-        wakeText: store.fmtTime(rec.wakeAt),
-        durText: store.fmtDur(rec.durationMin)
-      }
-    })
+    if(!key || key>store.nightKey(Date.now())){
+      wx.showToast({title:'还没有到这一天',icon:'none'})
+      return
+    }
+    const all=store.getRecords()
+    const rec=store.nights(all).find(n=>n.nightKey===key)
+    if(!rec && all.some(r=>!r.wakeAt && r.kind!=='nap' && store.nightKey(r.sleepAt)===key)){
+      wx.showToast({title:'这晚还在记录，请先点「我醒了」',icon:'none'})
+      return
+    }
+    const sleepText=rec ? store.fmtTime(rec.sleepAt) : '23:00'
+    const wakeText=rec ? store.fmtTime(rec.wakeAt) : '07:00'
+    const labels=rec ? insights.tags(rec) : []
+    const edit={
+      show:true,isNew:!rec,id:rec?rec.id:'',nightKey:key,
+      sleepText,wakeText,durText:this.calcDur(sleepText,wakeText),
+      estimated:!!(rec && rec.estimated),
+      feeling:rec&&insights.hasFeeling(rec)?rec.feeling:0,
+      options:insights.HABITS.map(label=>({label,on:labels.includes(label)})),
+      noHabits:!!(rec && rec.habitsLogged && !labels.length)
+    }
+    this.setData({edit})
+    wx.hideTabBar({animation:false})
   },
-
-  openAdd(key) {
-    this.setData({
-      edit: {
-        show: true, isNew: true, id: '', nightKey: key,
-        sleepText: '23:00', wakeText: '07:00', durText: '8 小时'
-      }
-    })
+  openAdd(key){this.editKey(key)},
+  onEditTime(e){
+    const field=e.currentTarget.dataset.field
+    if(field!=='sleepText' && field!=='wakeText')return
+    const edit=Object.assign({},this.data.edit)
+    edit[field]=e.detail.value
+    edit.durText=this.calcDur(edit.sleepText,edit.wakeText)
+    edit.estimated=false
+    this.setData({edit})
   },
-
-  onEditTime(e) {
-    const field = e.currentTarget.dataset.field
-    const edit = Object.assign({}, this.data.edit)
-    edit[field] = e.detail.value
-    edit.durText = this.calcDur(edit.sleepText, edit.wakeText)
-    this.setData({ edit })
+  calcDur(s,w) {
+    const sm=settings.textToMin(s),wm=settings.textToMin(w)
+    return store.fmtDur(wm+(wm<=sm?1440:0)-sm)
   },
-
-  calcDur(s, w) {
-    let sm = settings.textToMin(s)
-    let wm = settings.textToMin(w)
-    if (wm <= sm) wm += 1440
-    return store.fmtDur(wm - sm)
+  selectEditHabit(e) {
+    const label=e.currentTarget.dataset.label
+    const edit=Object.assign({},this.data.edit)
+    const none=label==='none'
+    edit.noHabits=none ? !edit.noHabits : false
+    edit.options=edit.options.map(h=>({label:h.label,on:none?false:h.label===label?!h.on:h.on}))
+    this.setData({edit})
   },
-
-  closeEdit() { this.setData({ edit: Object.assign({}, this.data.edit, { show: false }) }) },
-
+  selectFeeling(e){
+    const val=Number(e.currentTarget.dataset.i)+1
+    const edit=Object.assign({},this.data.edit)
+    edit.feeling=edit.feeling===val?0:val
+    this.setData({edit})
+  },
+  closeEdit() {
+    this.setData({edit:{show:false}})
+    wx.showTabBar({animation:false})
+  },
   saveEdit() {
-    const e = this.data.edit
-    const times = buildNightTimes(e.nightKey, settings.textToMin(e.sleepText), settings.textToMin(e.wakeText))
-    if (times.durationMin < 10) { wx.showToast({ title: '时长好像不太对', icon: 'none' }); return }
-    const doSave = () => this.applyEdit(times)
-    if (times.durationMin < store.MIN_NIGHT_MIN) {
-      wx.showModal({
-        title: '这一觉很短',
-        content: '少于 ' + store.MIN_NIGHT_MIN + ' 分钟的记录不会计入星图，确定保存吗？',
-        confirmText: '仍然保存',
-        success: r => { if (r.confirm) doSave() }
-      })
+    const e=this.data.edit
+    if(!e.show)return
+    const t=buildNightTimes(e.nightKey,settings.textToMin(e.sleepText),settings.textToMin(e.wakeText))
+    if(t.sleepAt>Date.now()||t.wakeAt>Date.now()){
+      wx.showToast({title:'入睡和醒来都需要是过去的时间',icon:'none'})
       return
     }
-    if (times.durationMin > store.MAX_SLEEP_MIN) {
-      wx.showToast({ title: '超过 16 小时，请检查时间', icon: 'none' })
+    if(t.durationMin<store.MIN_NIGHT_MIN || t.durationMin>store.MAX_SLEEP_MIN){
+      wx.showToast({title:'请填写 20 分钟至 16 小时的睡眠',icon:'none'})
       return
     }
-    doSave()
+    this.applyEdit(t)
   },
-
   applyEdit(times) {
-    const e = this.data.edit
-    const list = store.getRecords()
-    if (e.isNew) {
-      list.push({
-        id: 'n' + Date.now(), sleepAt: times.sleepAt, wakeAt: times.wakeAt,
-        durationMin: times.durationMin, mood: '', diary: '', lateReason: ''
-      })
-    } else {
-      const rec = list.find(r => r.id === e.id)
-      if (!rec) { this.closeEdit(); return }
-      rec.sleepAt = times.sleepAt
-      rec.wakeAt = times.wakeAt
-      rec.durationMin = times.durationMin
+    const e=this.data.edit
+    const list=store.getRecords()
+    let rec=e.isNew?null:list.find(r=>r.id===e.id)
+    if(!e.isNew && !rec){this.closeEdit();this.build();return}
+    const changed=e.isNew || store.fmtTime(rec.sleepAt)!==e.sleepText || store.fmtTime(rec.wakeAt)!==e.wakeText
+    if(changed && list.some(r=>r.id!==e.id && r.sleepAt<times.wakeAt && (!r.wakeAt || r.wakeAt>times.sleepAt) && !store.isAbnormal(r))){
+      wx.showToast({title:'与已有记录重叠，请核对时间',icon:'none'})
+      return
     }
+    if(e.isNew){
+      rec={id:'n'+Date.now(),mood:'',diary:'',lateReason:'',backfill:true}
+      list.push(rec)
+    }
+    // 如果只改标签/感受，保留原打卡的秒、跨时区偏移和时长。
+    if(changed)Object.assign(rec,times)
+    rec.kind='night'
+    rec.estimated=e.estimated
+    rec.habits=e.options.filter(h=>h.on).map(h=>h.label)
+    rec.habitsLogged=!!(rec.habits.length||e.noHabits)
+    if(e.feeling)rec.feeling=e.feeling
+    else delete rec.feeling
     store.setRecords(list)
     this.closeEdit()
     this.build()
-    wx.showToast({ title: '已保存', icon: 'none' })
+    wx.showToast({title:'已保存',icon:'none'})
   },
-
   deleteEdit() {
-    const e = this.data.edit
-    if (!e.id) return
+    const e=this.data.edit
+    if(!e.id)return
     wx.showModal({
-      title: '删除这一晚',
-      content: '这一晚的记录会被移除，无法恢复。',
-      confirmText: '删除', confirmColor: '#e05a5a',
-      success: r => {
-        if (!r.confirm) return
+      title:'删除这一晚',content:'这晚的打卡和标签会被移除，相关周报会重新计算。',
+      confirmText:'删除',confirmColor:'#e05a5a',
+      success:r=>{
+        if(!r.confirm)return
         store.removeRecord(e.id)
         this.closeEdit()
         this.build()
-        wx.showToast({ title: '已删除', icon: 'none' })
+        wx.showToast({title:'已删除',icon:'none'})
       }
     })
   },
@@ -586,6 +665,133 @@ Page({
     const s = settings.getSettings(); s.earlyWake = m; settings.setSettings(s)
     this.setData({ earlyWakeText: settings.minToText(m) })
     this.build()
+  },
+
+  openUniverse() {
+    this.closeBubble()
+    this.setData({universeShow:true,posterError:false})
+    wx.hideTabBar({animation:false})
+    this.showYear(this.data.year,this.data.month)
+  },
+  closeUniverse() {
+    this.stopUniverse()
+    this.setData({universeShow:false,savingPoster:false})
+    wx.showTabBar({animation:false})
+  },
+  prevYear() {
+    if(!this.data.savingPoster && this.data.universeYear>1900)this.showYear(this.data.universeYear-1)
+  },
+  nextYear() {
+    if(!this.data.savingPoster && this.data.canNextYear)this.showYear(this.data.universeYear+1)
+  },
+  showYear(year,month) {
+    this.stopUniverse()
+    this._yearModel=atlas.build(store.getRecords(),year)
+    const active=this._yearModel.months.filter(m=>m.stats.count)
+    const last=active[active.length-1]
+    const selected=month!=null && this._yearModel.months[month].stats.count ? month : (last?last.i:0)
+    this.setData({universeYear:year,canNextYear:year<new Date().getFullYear(),
+      yearRecords:this._yearModel.stats.count,posterError:false})
+    this.highlightMonth(selected)
+    this.resizeUniverse()
+  },
+  highlightMonth(i) {
+    const m=this._yearModel.months[i]
+    const today=new Date()
+    const future=this._yearModel.year===today.getFullYear() && i>today.getMonth()
+    const message=m.stats.count ? m.stats.count+' 晚  ·  平均 '+m.stats.bed+' 入睡  ·  '+m.stats.dur :
+      (future?'还未到来':'这个月还没有记录')
+    this.setData({yearSelected:i,selectedTitle:m.name,selectedMessage:message,selectedFuture:future})
+  },
+  jumpMonth() {
+    if(this.data.selectedFuture)return
+    this.setData({year:this.data.universeYear,month:this.data.yearSelected,insightView:false})
+    this.closeUniverse()
+    this.build()
+  },
+  onUniverseTap(e) {
+    if(!this._yearRect || !e.detail || this.data.savingPoster)return
+    const point=(e.changedTouches||[])[0]
+    const x=point?point.clientX:e.detail.x,y=point?point.clientY:e.detail.y
+    const token=this._yearQuery
+    // 画布可能在较矮的屏幕上滚动过，再取一次当前视口坐标。
+    wx.createSelectorQuery().in(this).select('#universe-canvas').boundingClientRect()
+      .exec(data=>{
+        if(token!==this._yearQuery||!this.data.universeShow)return
+        const r=data&&data[0]
+        if(!r || !r.width || !r.height)return
+        const i=atlas.hit((x-r.left)/r.width,(y-r.top)/r.height)
+        if(i>=0)this.highlightMonth(i)
+      })
+  },
+  stopUniverse() {
+    this._yearQuery=(this._yearQuery||0)+1
+    if(this._yearCanvas && this._yearRAF!=null)this._yearCanvas.cancelAnimationFrame(this._yearRAF)
+    this._yearCanvas=null
+    this._yearRAF=null
+    this._yearRect=null
+  },
+  resizeUniverse(){
+    if(!this.data.universeShow || this.data.savingPoster)return
+    this.stopUniverse()
+    const token=this._yearQuery
+    wx.nextTick(()=>this.queryUniverse(token,0))
+  },
+  queryUniverse(token,attempt) {
+    if(!this.data.universeShow || token!==this._yearQuery)return
+    wx.createSelectorQuery().in(this)
+      .select('#universe-canvas').fields({node:true,size:true})
+      .select('#universe-canvas').boundingClientRect()
+      .exec(data=>{
+        if(!this.data.universeShow || token!==this._yearQuery)return
+        const item=data&&data[0],rect=data&&data[1]
+        if(!item || !item.node || !rect || rect.width<10){
+          if(attempt<6){setTimeout(()=>this.queryUniverse(token,attempt+1),120);return}
+          this.setData({posterError:true})
+          return
+        }
+        this._yearRect=rect
+        this._yearCanvas=item.node
+        this._yearStart=Date.now()
+        this._yearPaint=-100
+        const draw=()=>{
+          if(token!==this._yearQuery||!this.data.universeShow||!this._yearCanvas)return
+          const elapsed=Date.now()-this._yearStart
+          if(!this.data.savingPoster && elapsed-this._yearPaint>=80){
+            this._yearPaint=elapsed
+            try{atlas.render(item.node,this._yearModel,elapsed/1000,this.data.yearSelected)}
+            catch(err){
+              console.error('年度画布绘制失败',err)
+              this.setData({posterError:true})
+              return
+            }
+          }
+          this._yearRAF=item.node.requestAnimationFrame(draw)
+        }
+        draw()
+      })
+  },
+  savePoster() {
+    const canvas=this._yearCanvas
+    const model=this._yearModel
+    if(!canvas || !model || this.data.savingPoster)return
+    if(!model.stats.count){wx.showToast({title:'先记录一个夜晚吧',icon:'none'});return}
+    this.setData({savingPoster:true})
+    const done=(ok)=>{
+      if(!this.data.universeShow || canvas!==this._yearCanvas)return
+      this.setData({savingPoster:false})
+      wx.showToast({title:ok?'海报已生成':'保存未完成，可稍后重试',icon:'none'})
+      this.resizeUniverse()
+    }
+    try{
+      atlas.render(canvas,model,null,-1,3)
+      wx.canvasToTempFilePath({canvas,fileType:'png',destWidth:atlas.W*3,destHeight:atlas.H*3,
+        success:res=>{
+          if(canvas!==this._yearCanvas)return
+          wx.saveImageToPhotosAlbum({filePath:res.tempFilePath,success:()=>done(true),fail:()=>done(false)})
+        },fail:()=>done(false)
+      },this)
+    }catch(e){done(false)}
   },
 
   /* ───────── 星河 ───────── */
@@ -614,12 +820,14 @@ Page({
   },
 
   queryGalaxy(retry) {
+    if (!this.data.galaxyShow) return
     wx.createSelectorQuery().in(this)
       .select('#galaxy-canvas')
       .fields({ node: true, size: true })
       .select('#galaxy-canvas')
       .boundingClientRect()
       .exec(res => {
+        if (!this.data.galaxyShow) return
         const item = res && res[0]
         const rect = res && res[1]
 

@@ -1,0 +1,157 @@
+<view class="page me {{isDay ? 'day' : 'night'}}" style="padding-top:{{navTop + 32}}px">
+  <view class="m-head">我的</view>
+  <view class="m-hero" data-id="pair" bindtap="panel">
+    <view class="m-orbit"><view class="m-orbit2"></view><text class="m-star first">✦</text><text class="m-star second {{paired?'lit':''}}">✧</text></view>
+    <view class="m-mini">{{paired?'已连接':'双人星空'}}</view>
+    <view class="m-name">一起晚安</view>
+    <view class="m-hero-sub">{{paired?'去看看彼此的星星  ›':pairKey?'查看我的邀请  ›':'邀请一个人，点亮两颗星  ›'}}</view>
+  </view>
+  <view class="m-group">
+    <view class="m-line" bindtap="panel" data-id="ai"><text class="m-icon">☾</text><view class="m-label">作息回顾<view class="m-sub">{{total}} 晚睡眠 · {{days}} 次小憩</view></view><text class="arrow">›</text></view>
+    <view class="m-line" bindtap="panel" data-id="vault"><text class="m-icon">⇅</text><view class="m-label">备份与迁移<view class="m-sub">导出、导入和恢复记录</view></view><text class="arrow">›</text></view>
+    <view class="m-line" bindtap="panel" data-id="cloud"><text class="m-icon">☁</text><view class="m-label">加密同步<view class="m-sub">{{cloudKey?'已关联备份空间':'可选 · 使用自己的服务'}}</view></view><text class="arrow">›</text></view>
+  </view>
+  <view class="m-group">
+    <view class="m-line" bindtap="panel" data-id="guide"><text class="m-icon">？</text><view class="m-label">使用指南</view><text class="arrow">›</text></view>
+    <view class="m-line" bindtap="panel" data-id="config"><text class="m-icon">◎</text><view class="m-label">连接服务</view><text class="m-sub">{{connected?'已连接':'未连接'}}</text><text class="arrow">›</text></view>
+    <view class="m-line" bindtap="panel" data-id="about"><text class="m-icon">✧</text><view class="m-label">关于枕星月眠</view><text class="m-sub">V2.1</text><text class="arrow">›</text></view>
+  </view>
+  <view class="m-footer">{{demo?'示例模式 · 刷新页面会重置记录':'本机记录 · 记得定期备份'}}</view>
+
+  <view wx:if="{{panelOpen}}" class="m-overlay" style="padding-top:{{navTop + 19}}px">
+    <view class="m-bar"><view class="m-back" bindtap="closePanel">‹ 返回</view>{{title}}</view>
+    <view wx:if="{{busy || error || note}}" class="m-note {{error?'bad':''}}">{{busy?'正在处理…':error || note}}</view>
+    <scroll-view class="m-scroll" scroll-y="{{true}}">
+      <view class="m-content">
+        <view class="m-warn" wx:if="{{demo && panel !== 'about'}}">当前为示例。{{panel==='pair' || panel==='cloud'?'主动操作会在服务中创建真实数据。':'切换到「本地记录」可保存个人数据。'}}</view>
+        <block wx:if="{{panel==='ai'}}">
+          <view class="m-title">你的夜晚</view>
+          <view class="m-prose">{{modeTip}}</view>
+          <view class="m-desc" wx:if="{{mood}}">{{mood}}</view>
+          <view class="m-desc" wx:if="{{habit}}">{{habit}}</view>
+          <view class="m-desc">根据本机记录计算，详见星图。结果仅用于个人回顾。</view>
+          <view class="m-title">AI 回顾 · 可选</view>
+          <view class="m-desc">每次由你确认，仅发送统计汇总给配置的模型。原始日期、星语、信件和梦境均不发送。</view>
+          <view class="m-link" bindtap="toggleText">{{showText?'收起':'查看将发送的汇总'}} ›</view>
+          <view class="m-code" wx:if="{{showText}}">{{summaryText}}</view>
+        </block>
+        <block wx:if="{{panel==='pair'}}">
+          <view class="m-title">把晚安送给一个人</view>
+          <view class="m-desc">只分享你点亮的星星、时间和留言。双方都可以解除连接。请勿在留言中填写敏感信息。</view>
+        </block>
+        <block wx:if="{{panel==='cloud'}}">
+          <view class="m-title">留一份加密备份</view>
+          <view class="m-desc">手动上传和取回。新设备需要同步口令和独立的备份密码，请分开保管。密码丢失无法找回。</view>
+        </block>
+        <block wx:if="{{panel==='config'}}">
+          <view class="m-title">由你决定何时联网</view>
+          <view class="m-desc">日常记录、统计和文件备份可以离线使用。双人晚安、同步和 AI 回顾需要你信任的私有服务。离开「我的」后再次使用需重新连接。</view>
+        </block>
+        <view class="m-box" wx:if="{{panel==='pair' || panel==='cloud' || panel==='ai' || panel==='config'}}">
+          <block wx:if="{{!connected}}">
+            <block wx:if="{{hasServer}}">
+              <view class="m-desc">连接后检查服务状态，不会自动上传记录。</view>
+              <input wx:if="{{accessRequired}}" class="m-field" placeholder="服务访问码" password="{{true}}" data-field="access" value="{{access}}" maxlength="240" bindinput="field"/>
+              <button class="m-btn main" bindtap="connect" disabled="{{busy}}">连接服务</button>
+            </block>
+            <view wx:else class="m-desc">{{web?'文件版可以离线使用。启动随附的本机服务，从服务地址打开即可连接。':'当前小程序尚未配置服务地址，请由开发者接入自有 HTTPS 服务。'}}</view>
+          </block>
+          <view class="m-live" wx:else><text>✦ 服务已连接</text><view bindtap="disconnect" wx:if="{{!busy}}">断开</view></view>
+        </view>
+        <block wx:if="{{panel==='ai' && connected}}">
+          <button class="m-btn main" wx:if="{{aiOn}}" bindtap="requestAI" disabled="{{busy || summary.nights < 3}}">生成本次回顾</button>
+          <view class="m-desc" wx:else>服务尚未配置 AI，可继续使用上方本地回顾。</view>
+          <view wx:if="{{review}}" class="m-prose" selectable="{{true}}">{{review}}</view>
+        </block>
+        <block wx:if="{{panel==='pair' && connected}}">
+          <block wx:if="{{!pairKey}}">
+            <button class="m-btn main" data-action="create" bindtap="pairDo" disabled="{{busy}}">生成邀请码</button>
+            <view class="m-title">收到邀请？</view>
+            <input class="m-field" placeholder="填写 8 位邀请码" data-field="joinCode" value="{{joinCode}}" maxlength="8" bindinput="field"/>
+            <button class="m-btn" data-action="join" bindtap="pairDo" disabled="{{busy}}">加入对方的星空</button>
+          </block>
+          <block wx:else>
+            <block wx:if="{{pair && !pair.paired}}">
+              <view class="m-invite" selectable="{{true}}">{{pair.code}}</view>
+              <view class="m-desc">仅分享给你邀请的人。有效至 {{pair.expiry}}。</view>
+              <button class="m-btn main" bindtap="copy" data-id="code">复制邀请码</button>
+              <button wx:if="{{canOpen}}" class="m-btn" bindtap="second">另开示例窗口体验双人晚安</button>
+            </block>
+            <block wx:if="{{pair && pair.paired}}">
+              <view class="m-box pair-box">
+                <view class="m-caption">{{pair.other?'✦':'✧'}} 对方 {{pair.other ? pair.other.time : ''}}</view>
+                <view class="m-prose">{{pair.other ? pair.other.message : '等一颗星亮起。'}}</view>
+                <view class="m-caption">{{pair.me?'✦':'✧'}} 我 {{pair.me ? pair.me.time : ''}}</view>
+                <view class="m-prose">{{pair.me ? pair.me.message : '你还没有送出晚安。'}}</view>
+              </view>
+              <input class="m-field" placeholder="今晚想说的话（选填）" data-field="message" value="{{message}}" maxlength="60" bindinput="field"/>
+              <button class="m-btn main" data-action="send" bindtap="pairDo" disabled="{{busy}}">{{pair.me?'更新晚安':'点亮我的星'}}</button>
+              <button class="m-btn" wx:if="{{pair.me}}" data-action="retract" bindtap="pairDo" disabled="{{busy}}">撤回我的晚安</button>
+            </block>
+            <button class="m-btn" bindtap="reloadPair" disabled="{{busy}}">刷新星空</button>
+            <button class="m-btn faint" bindtap="pairDo" data-action="leave" disabled="{{busy}}">{{paired?'解除连接':'取消邀请'}}</button>
+          </block>
+        </block>
+        <block wx:if="{{panel==='vault' && !candidate}}">
+          <view class="m-title">本机记录</view>
+          <view class="m-desc">{{nowCounts}}</view>
+          <view class="m-box">
+            <view class="m-caption">完整备份</view>
+            <view class="m-desc">建议使用至少 10 个字符的独立密码。请自行保管，遗失后无法恢复。</view>
+            <input class="m-field" password="{{true}}" placeholder="导出或恢复加密文件时填写" value="{{password}}" bindinput="field" data-field="password" maxlength="160"/>
+            <button class="m-btn main" bindtap="exportFile" data-id="moon" disabled="{{busy}}">导出加密备份 · MOON</button>
+            <button class="m-btn" bindtap="exportFile" data-id="json" disabled="{{busy}}">导出完整数据 · JSON</button>
+            <button class="m-btn" bindtap="importFile" disabled="{{busy}}">选择备份并预览</button>
+            <view class="m-desc">支持 JSON、MOON 文件。预览后可合并记录或选择覆盖。</view>
+          </view>
+          <block wx:if="{{web && !demo}}">
+            <view class="m-link" bindtap="legacyImport">查找此地址的 V1 本地记录 ›</view>
+            <view class="m-desc">仅读取原网页的睡眠和星语。请使用原来的浏览器和端口，推荐合并保留新记录。</view>
+          </block>
+          <view class="m-title">单独保存</view>
+          <view class="m-desc">这些文件供阅读和分析，不能用于恢复。</view>
+          <button class="m-btn" bindtap="exportFile" data-id="csv" disabled="{{busy}}">睡眠表格 · CSV</button>
+          <button class="m-btn" bindtap="exportFile" data-id="txt" disabled="{{busy}}">星语文本 · TXT</button>
+        </block>
+        <block wx:if="{{panel==='cloud' && connected && !candidate}}">
+          <block wx:if="{{!cloudKey}}">
+            <button class="m-btn main" data-action="create" bindtap="cloudDo" disabled="{{busy}}">创建备份空间</button>
+            <view class="m-title">已有空间</view>
+            <input class="m-field" password="{{true}}" placeholder="输入其他设备保存的同步口令" data-field="syncToken" value="{{syncToken}}" maxlength="128" bindinput="field"/>
+            <button class="m-btn" data-action="link" bindtap="cloudDo" disabled="{{busy}}">关联已有空间</button>
+          </block>
+          <block wx:else>
+            <view class="m-caption">备份空间 · 第 {{version}} 版</view>
+            <view class="m-link" bindtap="reveal">{{visibleKey?'隐藏':'查看'}}同步口令 ›</view>
+            <view class="m-code" selectable="{{true}}" wx:if="{{visibleKey}}">{{tokenText}}</view>
+            <button class="m-btn" wx:if="{{visibleKey}}" bindtap="copy" data-id="token">复制口令</button>
+            <input class="m-field" type="text" password="{{true}}" placeholder="备份密码，至少 10 个字符" data-field="password" value="{{password}}" maxlength="160" bindinput="field"/>
+            <button class="m-btn main" data-action="write" bindtap="cloudDo" disabled="{{busy}}">加密并上传本机记录</button>
+            <button class="m-btn" data-action="read" bindtap="cloudDo" disabled="{{busy}}">取回并预览</button>
+            <button class="m-btn faint" data-action="unlink" bindtap="cloudDo" disabled="{{busy}}">本机忘记口令</button>
+            <button class="m-btn danger" data-action="delete" bindtap="cloudDo" disabled="{{busy}}">删除服务端备份</button>
+          </block>
+        </block>
+        <block wx:if="{{candidate}}">
+          <view class="m-title">恢复前确认</view>
+          <view class="m-caption">即将导入</view><view class="m-desc">{{preview}}</view>
+          <view class="m-caption">本机已有</view><view class="m-desc">{{nowCounts}}</view>
+          <view class="m-prose">{{conflicts}}</view>
+          <button class="m-btn main" data-op="merge" bindtap="apply" disabled="{{busy}}">合并到本机</button>
+          <button class="m-btn" data-op="replace" bindtap="apply" disabled="{{busy}}">替换全部记录</button>
+          <button class="m-btn faint" bindtap="backFromPreview" disabled="{{busy}}">取消恢复</button>
+        </block>
+        <block wx:if="{{panel==='about'}}">
+          <view class="m-title">枕星月眠 · V2.1</view>
+          <view class="m-prose">记下每一晚，让一颗颗星照见你的生活。</view>
+          <view class="m-caption">关于作品</view>
+          <view class="m-desc">基于黄齐家的《枕星月眠》扩展，保留望月、星图与枕边，加入梦屿、未来信和个人数据管理。</view>
+          <view selectable="{{true}}" class="m-code">github.com/Zhizhi-1122/Sleep</view>
+          <view class="m-caption">记录与隐私</view>
+          <view class="m-desc">本机记录和连接凭据保存在设备上。清除应用数据可能导致丢失。未来信按设备时间显示，备份中包含尚未拆开的信。建议定期保存加密备份。</view>
+          <view class="m-desc">应用以手动打卡为准，不会监测真实入睡时刻。所有分析仅供自我观察，不用于医疗诊断。</view>
+        </block>
+      </view>
+    </scroll-view>
+  </view>
+</view>

@@ -1,0 +1,199 @@
+<view class="dream {{isDay ? 'day' : 'night'}}">
+  <view class="d-head" style="padding-top: {{navTop + 44}}px">
+    <view class="d-title">梦屿</view>
+    <button class="d-mail-link" bindtap="toggleInbox">
+      <view class="d-mail-icon"><view class="d-mail-flap"></view><view class="d-mail-dot" wx:if="{{unread > 0}}"></view></view>
+      <text>{{shelf === 'letters' ? '看梦境' : inboxTitle}}</text>
+    </button>
+  </view>
+
+  <scroll-view class="d-scroll" scroll-y enhanced="{{true}}" show-scrollbar="{{false}}">
+    <view class="d-hero {{composeShow ? 'd-faded' : ''}}">
+      <canvas type="2d" id="dream-sky" class="d-land"></canvas>
+      <button class="d-float" wx:for="{{skyStars}}" wx:key="id" style="{{item.position}}" data-id="{{item.id}}" aria-label="{{item.title}}" bindtap="openStar">
+        <view class="d-float-string"></view>
+        <view class="d-vial d-mini {{item.type}}">
+          <image class="d-cork" src="/images/bottles/cork.png" mode="aspectFit"></image>
+          <image class="d-float-bottle" src="/images/bottles/{{item.type}}.png" mode="aspectFit"></image>
+        </view>
+        <text class="d-tag-date">{{item.label}}</text>
+      </button>
+    </view>
+    <view wx:if="{{heroLine && shelf === 'journal'}}" class="d-copy">{{heroLine}}</view>
+    <view class="d-inner">
+      <view class="d-actions">
+        <button class="d-primary" bindtap="writeDream"><text class="d-mark">✧</text> 记一场梦</button>
+        <button class="d-glass" bindtap="writeLetter"><view class="d-mail-icon"><view class="d-mail-flap"></view></view>写给未来</button>
+      </view>
+
+      <view class="d-heading">
+        <view class="d-tabs">
+          <button class="d-tab {{shelf === 'journal' ? 'active' : ''}}" bindtap="toJournal">梦境<text class="d-amount">{{dreamCount}}</text></button>
+          <button class="d-tab {{shelf === 'letters' ? 'active' : ''}}" bindtap="toLetters">信箱<text class="d-amount">{{letterCount}}</text></button>
+        </view>
+        <view class="d-tools" wx:if="{{shelf === 'journal' && dreamCount > 0}}">
+          <button class="d-control" bindtap="showInsights" aria-label="梦境统计">统计</button>
+          <button class="d-find" aria-label="搜索梦境" bindtap="toggleSearch"><view class="d-lens"></view></button>
+        </view>
+      </view>
+
+      <block wx:if="{{shelf === 'journal'}}">
+        <view class="d-search" wx:if="{{searchOpen}}">
+          <view class="d-input-row">
+            <input class="d-search-input" placeholder="搜正文、标签或日期" placeholder-class="d-ph" value="{{query}}" bindinput="onSearch" maxlength="80"/>
+            <button class="d-subtle" bindtap="clearSearch">取消</button>
+          </view>
+          <view class="d-filter">
+            <button class="d-filter-btn {{filterType ? '' : 'active'}}" bindtap="filterKind" data-type="">全部</button>
+            <button wx:for="{{types}}" wx:key="key" class="d-filter-btn {{filterType === item.key ? 'active' : ''}}" data-type="{{item.key}}" bindtap="filterKind">{{item.label}}</button>
+          </view>
+        </view>
+        <view class="d-empty" wx:if="{{dreamCount === 0}}">
+          <view class="d-empty-title">第一场梦，留给下一次醒来。</view>
+          <view>忘了细节，也可以只记下梦的感觉。</view>
+        </view>
+        <view class="d-empty" wx:if="{{dreamCount > 0 && rows.length === 0}}">
+          <view>没有找到这样的梦。</view>
+          <button class="d-link" bindtap="clearSearch">查看全部</button>
+        </view>
+        <view class="d-wall" wx:if="{{rows.length}}">
+          <block wx:for="{{rows}}" wx:key="id">
+            <view class="d-month" wx:if="{{item.heading}}"><text>{{item.heading}}</text></view>
+            <button class="d-entry {{item.type}} {{item.pinned ? 'd-kept' : ''}}" bindtap="openDream" aria-label="{{item.title}}" data-id="{{item.id}}">
+              <view class="d-stamp"><text class="d-day">{{item.day}}</text><text class="d-day-unit">日</text></view>
+              <view class="d-string"></view>
+              <view class="d-vial">
+                <image class="d-cork" src="/images/bottles/cork.png" mode="aspectFit"></image>
+                <image class="d-bottle" src="/images/bottles/{{item.type}}.png" mode="aspectFit"></image>
+                <text class="d-spark" wx:if="{{item.pinned}}">✦</text>
+              </view>
+              <text class="d-mood {{item.type}}">{{item.label}}</text>
+            </button>
+          </block>
+        </view>
+        <button class="d-more" bindtap="moreDreams" wx:if="{{moreCount > 0}}">还有 {{moreCount}} 场梦 · 查看更早</button>
+      </block>
+
+      <block wx:if="{{shelf === 'letters'}}">
+        <view class="d-empty" wx:if="{{letterCount === 0}}">
+          <view class="d-empty-title">寄一封信，给未来的自己。</view>
+          <view>到期后再来这里，拆开当时的心事。</view>
+        </view>
+        <view class="d-envelope {{item.state}}" wx:for="{{mail}}" wx:key="id" data-id="{{item.id}}" bindtap="openLetter">
+          <view class="d-seal"><view class="d-seal-line"></view><text class="d-seal-star">{{item.symbol}}</text></view>
+          <view class="d-envelope-info">
+            <view class="d-mail-subject">{{item.title}}</view>
+            <view class="d-mail-time">{{item.date}}</view>
+          </view>
+          <text class="d-chevron">›</text>
+        </view>
+        <view wx:if="{{letterCount > 0}}" class="d-note">到期后在这里拆阅，不会发送到微信。</view>
+      </block>
+    </view>
+  </scroll-view>
+
+  <view wx:if="{{composeShow}}" class="d-mask" catchtap="closeCompose">
+    <view class="d-panel {{panel === 'opened' ? 'd-sheet-letter' : ''}} {{panel === 'detail' ? 'd-reveal' : ''}}" catchtap="noop">
+      <view class="d-panel-head">
+        <view wx:if="{{panel === 'detail'}}" class="d-open-title">
+          <view class="d-vial d-open {{selected.type}}">
+            <image class="d-cork" src="/images/bottles/cork.png" mode="aspectFit"></image>
+            <image class="d-bottle" src="/images/bottles/{{selected.type}}.png" mode="aspectFit"></image>
+            <text class="d-escaped">✦</text>
+          </view>
+          <view><view class="d-panel-title {{selected.type}}">{{panelTitle}}</view><view class="d-open-date">{{selected.when}}</view></view>
+        </view>
+        <text wx:else class="d-panel-title">{{panelTitle}}</text>
+        <button aria-label="关闭" class="d-close" bindtap="closeCompose">×</button>
+      </view>
+      <scroll-view class="d-panel-scroll" scroll-y enhanced="{{true}}" show-scrollbar="{{false}}">
+        <view class="d-pad">
+          <block wx:if="{{panel === 'dream'}}">
+            <picker mode="date" value="{{dateKey}}" end="{{today}}" bindchange="onPickDay">
+              <view class="d-field"><text>醒来的日期</text><text class="d-right">{{dateLabel}}　›</text></view>
+            </picker>
+            <view class="d-choice-row">
+              <button class="d-choice {{item.key === mood ? 'selected' : ''}}" wx:for="{{types}}" wx:key="key" data-type="{{item.key}}" bindtap="pickMood">
+                <text class="d-icon {{item.key}}">{{item.icon}}</text>{{item.label}}
+              </button>
+            </view>
+            <textarea class="d-body-input" placeholder="醒来时，还记得哪一幕？（选填）" placeholder-class="d-ph" value="{{draft}}" bindinput="onDraft" maxlength="4000" adjust-position="{{true}}" cursor-spacing="32"></textarea>
+            <view class="d-counter">{{draft.length}} / 4000</view>
+            <input class="d-tag-input" placeholder="标签（选填），用空格或逗号分开" placeholder-class="d-ph" value="{{tagText}}" bindinput="onTags" maxlength="180"/>
+            <view class="d-helper">例如「海边」「朋友」。最多 8 个标签。</view>
+          </block>
+
+          <block wx:if="{{panel === 'letter'}}">
+            <view class="d-letter-lead">亲爱的未来的我，</view>
+            <textarea class="d-body-input d-body-letter" placeholder="有些话，想等一阵子再说……" placeholder-class="d-ph" value="{{draft}}" bindinput="onDraft" maxlength="4000" adjust-position="{{true}}" cursor-spacing="32"></textarea>
+            <view class="d-counter">{{draft.length}} / 4000</view>
+            <view class="d-small-title">什么时候拆信？</view>
+            <view class="d-occasions">
+              <button class="d-occasion {{occasion === item.key ? 'selected' : ''}}" wx:for="{{occasions}}" wx:key="key" data-key="{{item.key}}" bindtap="pickOccasion">{{item.label}}</button>
+            </view>
+            <picker wx:if="{{occasion === 'date'}}" mode="date" value="{{customDay}}" start="{{tomorrow}}" bindchange="onPickCustom">
+              <view class="d-field"><text>选择日期</text><text class="d-right">{{customLabel}}　›</text></view>
+            </picker>
+            <view class="d-when">{{unlockLabel}}</view>
+            <view class="d-helper">封好后到期才能在信箱里打开，按设备时间计时。备份中会包含正文。</view>
+          </block>
+
+          <block wx:if="{{panel === 'detail'}}">
+            <view class="d-postcard">
+              <canvas type="2d" id="dream-art" class="d-art"></canvas>
+            </view>
+            <view class="d-entry-body" user-select="{{true}}">{{selected.text}}</view>
+            <view class="d-keywords detail" wx:if="{{selected.tags.length > 0}}">
+              <button wx:for="{{selected.tags}}" wx:key="*this" class="d-word" bindtap="findWord" data-word="{{item}}"># {{item}}</button>
+            </view>
+          </block>
+
+          <block wx:if="{{panel === 'insights'}}">
+            <view class="d-lead">你在 {{months}} 个月里，记下了 {{dreamCount}} 场梦。</view>
+            <view class="d-distribution" wx:for="{{breakdown}}" wx:key="key">
+              <text class="d-name">{{item.label}}</text>
+              <view class="d-track"><view class="d-bar {{item.key}}" style="width: {{item.pct}}%"></view></view>
+              <text class="d-total">{{item.count}} 场</text>
+            </view>
+            <view class="d-small-title">梦里的意象</view>
+            <view class="d-keywords detail">
+              <button wx:for="{{allWords}}" wx:key="name" class="d-word" data-word="{{item.name}}" bindtap="findWord">{{item.name}} · {{item.count}}</button>
+            </view>
+            <view class="d-helper" wx:if="{{allWords.length === 0}}">给梦加上标签，下次就能在这里找到它。</view>
+            <view class="d-helper" wx:else>统计标签和正文中匹配词表的意象，每场梦同一个词只算一次。点词语回看对应的梦。</view>
+          </block>
+
+          <block wx:if="{{panel === 'sealed'}}">
+            <view class="d-sealed-art"><view class="d-seal"><view class="d-seal-line"></view><text class="d-seal-star">✦</text></view></view>
+            <view class="d-unlock">{{chosenLetter.due}}</view>
+            <view class="d-note">这封信还在路上。到期后再来拆开吧。</view>
+            <view class="d-signed">写于 {{chosenLetter.sent}}</view>
+          </block>
+
+          <block wx:if="{{panel === 'opened'}}">
+            <view class="d-letter-preamble">{{chosenLetter.sent}} 寄出</view>
+            <view class="d-letter-lead">亲爱的未来的我，</view>
+            <view class="d-prose" user-select="{{true}}">{{chosenLetter.text}}</view>
+            <view class="d-signed">—— 那时的我</view>
+            <view class="d-received">于 {{chosenLetter.due}} 抵达</view>
+          </block>
+          <view wx:if="{{panel === 'letter' || panel === 'dream'}}" class="d-error">{{formError}}</view>
+        </view>
+      </scroll-view>
+
+      <view class="d-bottom" wx:if="{{panel === 'dream' || panel === 'letter'}}">
+        <button class="d-glass" bindtap="closeCompose">取消</button>
+        <button class="d-primary" bindtap="saveEntry">{{panel === 'letter' ? '封好这封信' : '保存梦境'}}</button>
+      </view>
+      <view class="d-bottom" wx:if="{{panel === 'detail'}}">
+        <button class="d-delete" bindtap="deleteEntry">删除</button>
+        <button class="d-primary d-edit" bindtap="editDream">编辑</button>
+        <button class="d-pin {{selected.pinned ? 'is-kept' : ''}}" bindtap="pinDream">{{selected.pinned ? '✦ 从岛上取下' : '✧ 挂到岛上'}}</button>
+      </view>
+      <view class="d-bottom" wx:if="{{panel === 'sealed' || panel === 'opened'}}">
+        <button class="d-delete" bindtap="deleteEntry">删除信件</button>
+        <button class="d-glass" bindtap="closeCompose">收起</button>
+      </view>
+    </view>
+  </view>
+</view>

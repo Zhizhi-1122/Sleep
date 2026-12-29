@@ -1,4 +1,4 @@
-<page-meta page-style="{{galaxyShow ? 'overflow: hidden;' : ''}}"></page-meta>
+<page-meta page-style="{{galaxyShow || universeShow ? 'overflow: hidden;' : ''}}"></page-meta>
 
 <view class="page {{isDay ? 'day' : 'night'}}" style="padding-top: {{navTop + 44}}px" bindtap="onPageTap">
 
@@ -11,17 +11,172 @@
   <view class="head-fixed">
     <view class="top">
       <view class="title">星图</view>
+      <view class="atlas-btn" catchtap="openUniverse"><text class="orbit-mini">✧</text> 年度宇宙</view>
       <view class="settings-btn" catchtap="openSettings">作息标准</view>
     </view>
 
-    <view class="month-row">
+    <view class="view-row">
+      <view class="view-tabs">
+        <view class="switch-tab {{!insightView ? 'on' : ''}}" data-key="month" catchtap="selectView">星历</view>
+        <view class="switch-tab {{insightView ? 'on' : ''}}" data-key="find" catchtap="selectView">作息发现</view>
+      </view>
+      <text class="sample" wx:if="{{insightView}}">{{analysis.total ? '最近 ' + analysis.total + ' 晚' : '还没有记录'}}</text>
+      <view wx:else class="month-row">
       <view class="month-arrow" catchtap="prevMonth">‹</view>
       <view class="month-label">{{monthLabel}}</view>
       <view class="month-arrow {{canNext ? '' : 'dim'}}" catchtap="nextMonth">›</view>
+      </view>
     </view>
   </view>
 
-  <scroll-view class="body-scroll" scroll-y enhanced="{{true}}" show-scrollbar="{{false}}">
+  <scroll-view wx:if="{{insightView}}" class="body-scroll discover" scroll-y enhanced="{{true}}" show-scrollbar="{{false}}">
+    <view class="body-pad">
+      <view class="find-card rhythm-card">
+        <view class="rhythm-header">
+          <view class="rhythm-art">
+            <view class="rhythm-moon"></view>
+            <view class="rhythm-spark">✦</view><view class="rhythm-spark far">✧</view>
+            <view class="rhythm-hill distant"></view><view class="rhythm-hill near"></view>
+          </view>
+          <block wx:if="{{analysis.total}}">
+            <view class="rhythm-text">
+              <view class="rhythm-label">平均入睡</view>
+              <view class="rhythm-time">{{analysis.average.bed}}</view>
+              <view class="rhythm-sub">平均睡 {{analysis.average.dur}}</view>
+            </view>
+          </block>
+          <view class="rhythm-text rhythm-empty" wx:else>
+            <view class="find-title">从一晚开始</view>
+            <view class="rhythm-sub">记满 3 晚，就能看到作息分组。</view>
+            <view class="find-link" data-key="month" catchtap="selectView">去星历补记 ›</view>
+          </view>
+        </view>
+        <block wx:if="{{analysis.total}}">
+          <view class="find-blank" wx:if="{{analysis.need}}">再记 {{analysis.need}} 晚，就能看到作息分组。</view>
+          <block wx:else>
+            <view class="find-row rhythm-toggle" catchtap="toggleSection" data-key="modes" aria-expanded="{{!!sections.modes}}">
+              <text>作息分组</text>
+              <view class="segment-track">
+                <view class="segment-fill fill-{{index}}" wx:for="{{analysis.modes}}" wx:key="id" style="{{item.bar}}"></view>
+              </view>
+              <text class="rhythm-count">{{analysis.modes.length}} 组</text>
+              <view class="find-arrow {{sections.modes?'opened':''}}"></view>
+            </view>
+            <view wx:if="{{sections.modes}}" class="find-details rhythm-detail">
+              <view class="find-caption">按入睡时间和时长分组，点开看日期。</view>
+              <view class="mode-row" wx:for="{{analysis.modes}}" wx:key="id">
+                <view class="find-row mode-select" data-i="{{index}}" catchtap="seeMode" aria-expanded="{{index===modeOpen}}">
+                  <view class="mode-dot fill-{{index}}"></view>
+                  <view class="mode-main">
+                    <view class="find-label">{{item.bed}} 入睡</view>
+                    <view class="find-caption">平均睡 {{item.dur}}</view>
+                  </view>
+                  <view class="mode-share"><view class="find-number">{{item.pct}}%</view><view class="find-caption">{{item.count}} 晚</view></view>
+                  <view class="find-arrow {{index===modeOpen?'opened':''}}"></view>
+                </view>
+                <view class="mode-days" wx:if="{{index===modeOpen}}">{{item.dates}}</view>
+              </view>
+            </view>
+          </block>
+        </block>
+      </view>
+
+      <block wx:if="{{analysis.total}}">
+        <view class="find-card summary-card">
+          <view class="find-row find-summary" data-key="weekend" catchtap="toggleSection" aria-expanded="{{!!sections.weekend}}">
+            <view class="find-label">周末入睡</view>
+            <view class="find-number {{!analysis.weekendReady?'same':''}}">{{analysis.weekendCue}}</view>
+            <view class="find-arrow {{sections.weekend?'opened':''}}"></view>
+          </view>
+          <view class="find-details weekend-details" wx:if="{{sections.weekend}}">
+            <view class="find-pair">
+              <view class="pair-col">
+                <view class="find-caption">周一至周五</view>
+                <view class="pair-value">{{analysis.weekday.bed}}</view>
+                <view class="find-caption">{{analysis.weekday.count}} 晚</view>
+                <view class="find-caption" wx:if="{{analysis.weekday.count}}">睡 {{analysis.weekday.dur}}</view>
+              </view>
+              <view class="pair-col">
+                <view class="find-caption">周六、周日</view>
+                <view class="pair-value">{{analysis.weekend.bed}}</view>
+                <view class="find-caption">{{analysis.weekend.count}} 晚</view>
+                <view class="find-caption" wx:if="{{analysis.weekend.count}}">睡 {{analysis.weekend.dur}}</view>
+              </view>
+            </view>
+            <view class="find-hint" wx:if="{{!analysis.weekendReady}}">周中和周末各记满 3 晚再比较。</view>
+          </view>
+          <view class="find-row find-summary" data-key="feeling" catchtap="toggleSection" aria-expanded="{{!!sections.feeling}}">
+            <view class="find-label">醒来感觉不错</view>
+            <view class="find-number" wx:if="{{analysis.rated}}">{{analysis.bright.count}}<text class="find-muted"> / {{analysis.rated}} 次</text></view>
+            <view class="find-number same" wx:else>暂未填写</view>
+            <view class="find-arrow {{sections.feeling?'opened':''}}"></view>
+          </view>
+          <view class="find-details feeling-details" wx:if="{{sections.feeling}}">
+            <block wx:if="{{analysis.rated}}">
+              <view class="find-pair">
+                <view class="pair-col">
+                  <view class="find-caption">还不错或精神很好</view>
+                  <view class="pair-value">{{analysis.bright.count}} 次</view>
+                  <view class="find-caption" wx:if="{{analysis.bright.count}}">睡 {{analysis.bright.dur}}</view>
+                </view>
+                <view class="pair-col">
+                  <view class="find-caption">很困或一般</view>
+                  <view class="pair-value">{{analysis.tired.count}} 次</view>
+                  <view class="find-caption" wx:if="{{analysis.tired.count}}">睡 {{analysis.tired.dur}}</view>
+                </view>
+              </view>
+              <view class="find-hint">{{analysis.feelingCue}}</view>
+            </block>
+            <view wx:else class="find-hint">醒来时选一个感受，或在星历里补填。</view>
+          </view>
+        </view>
+
+        <view class="find-card habit-card">
+          <view class="find-row habit-heading">
+            <view class="find-title">睡前习惯</view>
+            <view class="find-caption" wx:if="{{analysis.habits.length}}">入睡时间差</view>
+          </view>
+          <block wx:if="{{analysis.habits.length}}">
+            <block wx:for="{{analysis.habits}}" wx:key="label">
+              <view class="habit-row" wx:if="{{showAllHabits || index < 3}}">
+                <view class="find-row habit-select" data-key="{{item.key}}" catchtap="toggleSection" aria-expanded="{{!!sections[item.key]}}">
+                  <view class="find-label">{{item.label}}</view>
+                  <view class="find-number {{item.tone}}">{{item.difference}}</view>
+                  <view class="find-arrow {{sections[item.key]?'opened':''}}"></view>
+                </view>
+                <view class="find-details habit-detail" wx:if="{{sections[item.key]}}">
+                  <view class="habit-grid">
+                    <view class="find-caption">共 {{analysis.tagged}} 晚</view>
+                    <view class="find-caption">有标记</view>
+                    <view class="find-caption">未标记</view>
+                    <view class="find-caption">夜晚</view>
+                    <view>{{item.count}} 晚</view>
+                    <view>{{item.otherCount}} 晚</view>
+                    <block wx:if="{{item.clocks}}">
+                      <view class="find-caption">平均入睡</view>
+                      <view>{{item.tagBed}}</view>
+                      <view>{{item.otherBed}}</view>
+                    </block>
+                    <block wx:if="{{item.mornings}}">
+                      <view class="find-caption">感觉不错</view>
+                      <view>{{item.selectedGood}} 次</view>
+                      <view>{{item.otherGood}} 次</view>
+                    </block>
+                  </view>
+                  <view class="find-hint" wx:if="{{!item.clocks}}">两组各记满 3 晚再比较。</view>
+                  <view class="find-hint" wx:else>仅比较填过习惯的夜晚，差异不代表因果。</view>
+                </view>
+              </view>
+            </block>
+            <view class="habit-toggle" wx:if="{{analysis.habits.length > 3}}" catchtap="flipHabits">{{showAllHabits ? '收起标签' : '查看全部 ' + analysis.habits.length + ' 个标签'}}</view>
+          </block>
+          <view class="find-blank" wx:else>{{analysis.tagged ? '还没有选中过的习惯。' : '在星历里选个标签，看看入睡时间的变化。'}}</view>
+        </view>
+      </block>
+      <view class="analysis-foot" catchtap="explainStats">统计说明 <text>›</text></view>
+    </view>
+  </scroll-view>
+  <scroll-view wx:else class="body-scroll" scroll-y enhanced="{{true}}" show-scrollbar="{{false}}">
     <view class="body-pad" bindtap="closeBubble">
 
       <view class="stats">
@@ -43,10 +198,10 @@
         </view>
       </view>
 
-      <view class="star-card {{isDay ? 'card-day' : ''}}" catchtap="noop">
+      <view class="star-card {{isDay ? 'card-day' : ''}}" catchtap="closeBubble">
         <view class="card-sheen" wx:if="{{isDay}}"></view>
         <view class="card-head">
-          <text class="card-title">星图</text>
+          <text class="card-title">每晚一颗星</text>
           <text class="galaxy-btn" catchtap="openGalaxy">✦ 星河</text>
         </view>
 
@@ -56,7 +211,7 @@
 
         <view class="field" style="{{fieldStyle}}">
           <view
-            class="slot"
+            class="slot {{item.future ? 'future' : ''}}"
             wx:for="{{cells}}"
             wx:key="day"
             style="left: {{item.left}}; top: {{item.top}}"
@@ -85,31 +240,34 @@
           <view
             wx:if="{{bubble.show}}"
             class="bubble"
+            catchtap="noop"
             style="left: {{bubble.left}}; top: {{bubble.top}}; transform: {{bubble.transform}};"
           >
-            <view class="bubble-row">{{bubble.bed}} 入睡</view>
-            <view class="bubble-row">{{bubble.wake}} 醒来</view>
-            <view class="bubble-dur">睡了 {{bubble.dur}}</view>
+            <view class="bubble-row">{{bubble.bed}} 入睡 · {{bubble.wake}} 醒来</view>
+            <view class="bubble-dur">睡了 {{bubble.dur}} {{bubble.estimated ? '· 估算' : ''}}</view>
+            <view class="bubble-row" wx:if="{{bubble.feeling}}">醒来 {{bubble.feeling}}</view>
+            <view class="bubble-edit" catchtap="editSelected">修改记录 ›</view>
           </view>
         </view>
 
         <view class="legend">
+          <text class="legend-count">已记录 {{recordCount}} 晚</text>
           <text class="legend-t">早</text>
           <view class="legend-bar"></view>
           <text class="legend-t">晚</text>
         </view>
-
-        
       </view>
 
-      <view class="hint" wx:if="{{editHint}}">长按格子，可以补录或修改那一晚</view>
+      <view class="chart-tip">星星越大，睡得越久。轻点日期可补录或修改。</view>
+      <view class="chart-tip" wx:if="{{estimateCount}}">含 {{estimateCount}} 晚估算。</view>
+      <view class="chart-tip" wx:if="{{napText}}">{{napText}}</view>
 
       <view class="insight">{{insight}}</view>
 
       <view class="report-entry" catchtap="goReport">
         <view>
-          <view class="entry-t">写给这周的你</view>
-          <view class="entry-s">一封信，关于你这七天的夜晚</view>
+          <view class="entry-t">最近一封周报</view>
+          <view class="entry-s">每周记满 4 晚，下周可拆信</view>
         </view>
         <view class="arrow">›</view>
       </view>
@@ -133,13 +291,15 @@
       <view class="time-pill">{{earlyWakeText}}</view>
     </picker>
   </view>
-  <view class="panel-note">星图的颜色会跟着这个标准变化，望月页的晚睡提醒也用它。</view>
+  <view class="panel-note">选择后自动保存。星星越大，睡眠越长。入睡越早，星星越偏暖金色。</view>
+  <button class="m-btn primary settings-done" catchtap="closeSettings">完成</button>
 </view>
 
 <!-- 编辑 / 补录 -->
 <view class="mask" wx:if="{{edit.show}}" catchtap="closeEdit"></view>
 <view class="modal" wx:if="{{edit.show}}">
-  <view class="modal-title">{{edit.isNew ? '补录这一晚' : '修改这一晚'}}</view>
+  <scroll-view scroll-y class="edit-scroll">
+  <view class="modal-title">{{edit.isNew ? '补录这一晚' : '修改这一晚'}}<text>{{edit.nightKey}}</text></view>
   <view class="modal-row">
     <text>入睡</text>
     <picker mode="time" value="{{edit.sleepText}}" data-field="sleepText" bindchange="onEditTime">
@@ -152,7 +312,18 @@
       <view class="time-pill">{{edit.wakeText}}</view>
     </picker>
   </view>
-  <view class="modal-dur">睡了 {{edit.durText}}</view>
+  <view class="modal-dur">睡了 {{edit.durText}} · 凌晨 4 点前入睡算前一晚</view>
+  <view class="modal-dur" wx:if="{{edit.estimated}}">这晚是估算时间。调整时间后将按实记入。</view>
+  <view class="edit-label">睡前做了什么 <text>可多选</text></view>
+  <view class="edit-options">
+    <view wx:for="{{edit.options}}" wx:key="label" class="edit-opt {{item.on ? 'on' : ''}}" data-label="{{item.label}}" catchtap="selectEditHabit">{{item.label}}</view>
+    <view class="edit-opt {{edit.noHabits ? 'on' : ''}}" data-label="none" catchtap="selectEditHabit">都没有</view>
+  </view>
+  <view class="edit-label">醒来时感觉如何 <text>可跳过</text></view>
+  <view class="edit-options">
+    <view wx:for="{{feelings}}" wx:key="*this" class="edit-opt {{edit.feeling === index + 1 ? 'on' : ''}}" data-i="{{index}}" catchtap="selectFeeling">{{item}}</view>
+  </view>
+  </scroll-view>
   <view class="modal-actions">
     <button class="m-btn ghost" catchtap="closeEdit">取消</button>
     <button class="m-btn primary" catchtap="saveEdit">保存</button>
@@ -174,4 +345,24 @@
   </view>
 
   <view class="galaxy-foot">越远，是越早的夜晚。越近，是离你最近的这一夜。</view>
+</view>
+<!-- 年度睡眠宇宙 -->
+<view class="universe" wx:if="{{universeShow}}" style="padding-top:{{navTop + 42}}px">
+  <view class="universe-head">
+    <view class="year-button" catchtap="prevYear">‹</view>
+    <text class="universe-title">{{universeYear}} 年</text>
+    <view class="year-button {{canNextYear ? '' : 'muted-next'}}" catchtap="nextYear">›</view>
+    <view class="universe-close" catchtap="closeUniverse">关闭</view>
+  </view>
+  <view class="universe-stage" bindtap="onUniverseTap">
+    <canvas type="2d" id="universe-canvas" class="universe-canvas"></canvas>
+    <view wx:if="{{posterError}}" class="universe-error" catchtap="resizeUniverse">画布加载失败 · 点此重试</view>
+  </view>
+  <view class="universe-detail" catchtap="jumpMonth">
+    <view class="universe-detail-title">{{selectedTitle}}</view>
+    <view class="universe-message">{{selectedMessage}}</view>
+    <text wx:if="{{!selectedFuture}}" class="arrow">›</text>
+  </view>
+  <view class="universe-note">轻点月份看详情。海报只含年度星图和作息统计。</view>
+  <button class="poster-button {{yearRecords ? '' : 'muted-next'}}" catchtap="savePoster">{{savingPoster ? '正在生成…' : '保存年度海报'}}</button>
 </view>

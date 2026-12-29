@@ -1,3 +1,6 @@
+const scenery = require('../../utils/scene.js')
+const insights = require('../../utils/insights.js')
+const dreams = require('../../utils/dreams.js')
 const store = require('../../utils/store.js')
 const quotes = require('../../utils/quotes.js')
 const theme = require('../../utils/theme.js')
@@ -64,6 +67,9 @@ const P_COLORS = [
 Page({
   data: {
     navTop: 20,
+    scenes:scenery.scenes, sounds:scenery.sounds, landscape:'aurora',
+    timers:[15,30,60],minutes:30,sound:'',v2Panel:'',feeling:0,checks:[],
+    emotions:['很困','一般','还不错','精神很好'], nap:false, ongoing:false, arrived:0,
     weather: 'clear',
     isDay: false,
     intro: true,
@@ -111,6 +117,7 @@ Page({
     this.setData({
       navTop: app.globalData.statusBarHeight || 20,
       intro: isFirstToday,
+      landscape:wx.getStorageSync('landscape')||'aurora',
       weather: savedWeather || 'clear'
     })
         try {
@@ -125,6 +132,7 @@ Page({
     this._ready = true
     this.refresh()
     this.initSky()
+    this._soundTick=setInterval(()=>{if(this._looping)this.syncPlayer()},2500)
   },
 
   onShow() {
@@ -137,6 +145,7 @@ Page({
 
   onUnload() {
     this.stopLoop()
+    clearInterval(this._soundTick)
     clearTimeout(this._toastTimer)
     clearTimeout(this._hintTimer)
   },
@@ -205,10 +214,11 @@ Page({
           this.setData({
             orbStyle: 'left:' + (mx - 38) + 'px;top:' + (my - 38) + 'px;',
             moonLabelStyle: 'left:' + (mx - 26) + 'px;top:' + Math.round(my + r + 8) + 'px;',
-            hintStyle: 'left:' + (mx - 38) + 'px;top:' + Math.round(my + r + 38) + 'px;'
+            hintStyle: 'left:' + (mx - 38) + 'px;top:' + Math.round(my + r + 8) + 'px;'
           })
 
           if (!wx.getStorageSync('moon_hint')) {
+            clearTimeout(this._hintTimer)
             this.setData({ showHint: true })
             this._hintTimer = setTimeout(() => {
               this.setData({ showHint: false })
@@ -306,7 +316,9 @@ Page({
     this.lastT = Date.now()
     const step = () => {
       if (!this._looping) return
-      this.drawFrame()
+      // 降低空闲绘制频率，点按和日出期间仍保持连续动画。
+      const budget = this.data.ongoing && this.sunT == null && !this.particles.length ? 65 : 30
+      if(Date.now()-this.lastT>=budget)this.drawFrame()
       this._raf = this.canvas.requestAnimationFrame(step)
     }
     this._raf = this.canvas.requestAnimationFrame(step)
@@ -374,6 +386,8 @@ Page({
       }
       ctx.globalAlpha = 1
     }
+
+    scenery.draw(ctx,s,t,k,this.data.landscape,rain)
 
     /* 月亮 */
     if (starAlpha > 0.01) {
@@ -711,7 +725,15 @@ Page({
     if (openValid && !isDay) greeting = '晚安'
 
     let subtitle = isDay ? '今天，也慢慢来。' : '今晚，也允许自己早点休息。'
-    if (openValid && !isDay) subtitle = '睡吧，天亮了再叫你。'
+    if(!openValid && last && now.getTime()-last.wakeAt>86400000*7) subtitle='好久不见，月亮又换了一个形状。'
+    else if(!openValid && nights.length && nights.length%30===0) subtitle='你已经点亮了 '+nights.length+' 颗星。'
+    else if(!openValid && nights.length>=3 && nights.slice(-3).every(r=>settings.isLateNight(r.sleepAt)))subtitle='这几天很忙吧，今晚留点时间给自己。'
+    else if(!openValid && last && now.getHours()<5 && !isDay)subtitle='还有什么放不下的，写句星语吧。'
+    else if(!openValid && isDay && last && last.feeling>=3)subtitle='把昨夜的好心情，带进今天。'
+    if(openValid && res.morning)greeting='睡醒了吗'
+    if (openValid && !isDay && !res.morning) subtitle = '晚安，明早醒来再见。'
+    if(openValid && res.morning)subtitle='醒来后，点一下「我醒了」。'
+    if (openValid && store.isNap(res.open)) {subtitle='给自己一点休息的时间。';greeting='小憩片刻'}
     if (res.stale) subtitle = '昨晚好像忘记点醒来了。'
 
     const q = quotes.pickDaily(isDay ? quotes.MORNING : quotes.EVENING, now)
@@ -737,6 +759,8 @@ Page({
     this.setData({
       isDay,
       greeting,
+      ongoing:!!res.open,nap:!!(res.open&&store.isNap(res.open)),
+      sound:scenery.info().id,arrived:this.mailCount(),
       subtitle,
       dateText: now.getFullYear() + ' 年 ' + (now.getMonth() + 1) + ' 月 ' +
                 now.getDate() + ' 日 · 星期' + week,
@@ -753,8 +777,13 @@ Page({
     this.applyTabBar(isDay)
   },
 
+  mailCount(){
+    try{return dreams.letters().filter(l=>!l.readAt && l.unlockAt<=Date.now()).length}
+    catch(e){return 0}
+  },
   buildDist(nights, isDay) {
-    if (nights.length < 2) return isDay ? '今天，从早安开始' : '今夜，是第一晚'
+    if (nights.length === 1) return '已经点亮第一颗星'
+    if (!nights.length) return '睡前打卡，醒来后点「我醒了」'
 
     const a = nights[nights.length - 2]
     const b = nights[nights.length - 1]
@@ -782,7 +811,7 @@ Page({
     if (open) { this.showMsg('先点「我醒了」，结束上一晚'); return }
 
     if (pos) this.burst(pos.x, pos.y)
-    const res = store.startSleep()
+    const res = store.startSleep({kind:'night'})
     if (!res.ok) { this.showMsg('今晚已经打过卡了'); return }
 
     this.refresh()
@@ -847,13 +876,67 @@ Page({
       this.showMsg('记下了。')
     }
 
+    if(store.isNap(res.record) && res.record.durationMin >= store.MIN_NIGHT_MIN){
+      this.showMsg('小憩 '+store.fmtDur(res.record.durationMin)+' · 与夜晚分开记录')
+      return
+    }
+    if(res.record.durationMin>=store.MIN_NIGHT_MIN){
+      this._morningId=res.record.id
+      this.setData({toastShow:false,feedbackTitle:store.fmtDur(res.record.durationMin),v2Panel:'wake',feeling:0,habitsNone:false,
+        checks:insights.HABITS.map(label=>({label,on:false}))})
+    }
     if (res.record.durationMin < store.MIN_NIGHT_MIN) {
       this._undoId = res.record.id
       this.setData({ canUndo: true })
-      this.showMsg('这一觉很短 · 点此撤销', 6000)
+      this.showMsg('不足 20 分钟，不计入统计 · 点此撤销', 6000)
     }
   },
 
+  showScene(){this.syncPlayer();this.setData({v2Panel:'scene'})},
+  closeV2(){this.setData({v2Panel:''})},
+  chooseScene(e){
+    const landscape=e.currentTarget.dataset.id
+    this.setData({landscape,weather:'clear'});wx.setStorageSync('landscape',landscape);wx.setStorageSync('sky_weather','clear')
+  },
+  syncPlayer(){
+    const s=scenery.info()
+    const now=wx.webPreview?wx.realTime():Date.now()
+    const left=s.id?Math.max(1,Math.ceil((s.end-now)/60000)):0
+    if(this.data.sound!==s.id || this.data.left!==left)this.setData({sound:s.id,left})
+  },
+  chooseTimer(e){const minutes=Number(e.currentTarget.dataset.min);this.setData({minutes});if(this.data.sound)this.play(this.data.sound,minutes)},
+  chooseSound(e){const key=e.currentTarget.dataset.id;this.play(key===this.data.sound?'':key,this.data.minutes)},
+  async play(key,min){
+    try{await scenery.play(key,min)}catch(e){wx.showToast({title:'播放失败，请重试',icon:'none'})}
+    this.syncPlayer()
+  },
+  startNap(){
+    if(store.startSleep({kind:'nap'}).ok){this.refresh();this.showMsg('已开始小憩')}
+  },
+  cancelNight(){
+    const o=store.getOpen()
+    if(o)wx.showModal({title:'撤销这次打卡？',content:'只移除正在进行的这一条。',confirmText:'撤销',success:r=>{
+      if(r.confirm){const current=store.getOpen();if(current && current.id===o.id)store.removeRecord(o.id);this.refresh()}
+    }})
+  },
+  pickFeeling(e){this.setData({feeling:Number(e.currentTarget.dataset.n)})},
+  pickNone(){this.setData({habitsNone:!this.data.habitsNone,checks:this.data.checks.map(o=>({label:o.label,on:false}))})},
+  pickHabit(e){const i=Number(e.currentTarget.dataset.i);this.setData({habitsNone:false,checks:this.data.checks.map((o,j)=>i===j?{label:o.label,on:!o.on}:o)})},
+  finishMorning(e){
+    const list=store.getRecords(),rec=list.find(item=>item.id===this._morningId)
+    if(rec){
+      rec.feeling=this.data.feeling
+      rec.habits=this.data.checks.filter(o=>o.on).map(o=>o.label)
+      rec.habitsLogged=rec.habits.length>0 || !!this.data.habitsNone
+      store.setRecords(list)
+    }
+    this.closeV2();this.refresh()
+    if(e.currentTarget.dataset.next==='dream'){wx.setStorageSync('dream_action','write');wx.switchTab({url:'/pages/dream/dream'})}
+    else this.showMsg('已记下，愿今天轻松些。')
+  },
+  toLetters(){wx.setStorageSync("dream_action","inbox");wx.switchTab({url:'/pages/dream/dream'})},
+  addYesterday(){wx.setStorageSync('add_yesterday',true);this.goStats()},
+  noop(){},
   pickReason(e) {
     const i = Number(e.currentTarget.dataset.i)
     this.saveReason(this.data.reasonOptions[i])
@@ -894,7 +977,7 @@ Page({
     const list = store.getRecords()
     const rec = list.find(r => r.id === a.id)
     if (!rec) { this.closeAnomaly(); return }
-    store.closeSleep(a.id, rec.sleepAt + 8 * 3600 * 1000)
+    store.closeSleep(a.id, rec.sleepAt + 8 * 3600 * 1000,{estimated:true})
     this.closeAnomaly()
     this.refresh()
     this.showMsg('已按 8 小时补上')
@@ -926,7 +1009,10 @@ Page({
       return
     }
 
-    store.closeSleep(a.id, w.getTime())
+    if(!store.closeSleep(a.id, w.getTime()).ok){
+      wx.showToast({title:'醒来时间不能晚于现在',icon:'none'})
+      return
+    }
     this.closeAnomaly()
     this.refresh()
     this.showMsg('已按你填的时间记录')

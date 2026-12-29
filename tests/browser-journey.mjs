@@ -1,0 +1,126 @@
+// File edition. All data live in a fresh, isolated browser context.
+import assert from 'node:assert/strict'
+import {readFile} from 'node:fs/promises'
+import {createRequire} from 'node:module'
+const {chromium}=createRequire(import.meta.url)('playwright-core')
+const browser=await chromium.launch({executablePath:process.env.MOON_CHROME||process.env.CHROME_PATH||'C:/Program Files/Google/Chrome/Application/chrome.exe',headless:true,args:['--disable-background-networking']})
+try {
+ const p=await browser.newPage({viewport:{width:1440,height:900},locale:'zh-CN',timezoneId:'Asia/Shanghai',acceptDownloads:true,reducedMotion:'reduce'})
+ const errors=[]
+ p.setDefaultTimeout(9500)
+ p.on('pageerror',e=>{console.error(e);errors.push(e.message)})
+ p.on('console',e=>{if(e.type()==='error'){console.error(e.text());errors.push(e.text())}})
+ await p.route(/^https?:/,r=>{errors.push('unexpected external request');return r.abort()})
+ const fr=p.frameLocator('#mini'), c=s=>fr.locator(s), tap=async s=>c(s).first().click()
+ const text=t=>fr.getByText(t,{exact:true}).first().click()
+ const see=s=>c(s).first().waitFor({state:'visible'})
+ const tab=async id=>{await p.locator('[data-tab="'+id+'"]').click();await see('body[data-screen="'+id+'"]')}
+ const goto=async()=>p.goto(new URL('../枕星月眠 V2.html',import.meta.url).href)
+ async function note(re){await c('.m-note').filter({hasText:re}).waitFor({state:'visible'})}
+ const pass='测试月光-987654321'
+ async function download(type){
+   const result=p.waitForEvent('download')
+   await tap('[data-id="'+type+'"]')
+   if(type!=='moon')await tap('.wxp-confirm')
+   const file=await result
+   assert.ok(file.suggestedFilename().endsWith('.'+type))
+   return readFile(await file.path(),'utf8')
+ }
+ async function upload(buffer) {
+   const file=p.waitForEvent('filechooser')
+   await text('选择备份并预览')
+   await (await file).setFiles({name:'test.moon',mimeType:'application/octet-stream',buffer:Buffer.from(buffer)})
+ }
+ await goto()
+ await tap('.orb-hot')
+ await see('.vist.scene-sky')
+ assert.equal(await c('.vthumb').count(),6)
+ await c('.vthumb').evaluateAll(async imgs=>{await Promise.all(imgs.map(i=>i.decode()))})
+ for (const key of ['sky','city','snow','forest','sea','aurora']){
+   await tap('.vist[data-id="'+key+'"]')
+   await see('.vist.chosen[data-id="'+key+'"]')
+ }
+ await tap('.switch');await see('.switch.on')
+ for(const id of ['surf','fire','wind','rain']){
+   const sel='.vpill[data-id="'+id+'"]'
+   await tap(sel)
+   await see(sel+'.chosen')
+ }
+ await tap('.vmin[data-min="15"]')
+ await fr.getByText(/约 15 分钟/).waitFor()
+ await tap('.vpill[data-id="rain"]')
+ await fr.getByText('点选播放，再点停止').waitFor()
+ await tap('.vexit')
+ await text('我睡了')
+ await p.locator('#side .advance').click()
+ await text('我醒了')
+ await tap('[data-n="4"]')
+ await tap('.taggrid .vpill')
+ await text('保存并记梦')
+ await c('.d-body-input').fill('晚风吹过小星球')
+ await c('.d-tag-input').fill('星球')
+ await tap('.d-bottom .d-primary')
+ await see('.d-entry .d-bottle')
+ assert.equal(await c('.d-entry-body').count(),0)
+ assert.ok(!(await c('.d-scroll').innerText()).includes('晚风吹过小星球'))
+ await tap('.d-entry')
+ assert.equal(await c('.d-entry-body').innerText(),'晚风吹过小星球')
+ await tap('.d-close')
+ await tab('index');await tap('.arrived');await see('.d-envelope')
+ console.log('✓ 六种风景、晴雨、四种环境音和定时选择、主睡眠、晨间感受、记梦、打开梦瓶、到信快捷入口')
+ await tab('index')
+ await text('小憩一会')
+ await p.locator('#side .advance').click()
+ await text('我醒了')
+ await fr.getByText(/小憩 30 分钟/).waitFor()
+ await text('补记昨晚')
+ await text('取消')
+ await tab('read');await tap('.portrait-card');await see('.px-row')
+ await tap('.ps-close');await tap('.stack');await see('.lt-para');await text('关闭')
+ await tap('.write-btn')
+ await c('.cp-input').fill('回家时路灯亮着。')
+ await tap('.cp-actions .gold')
+ await tab('me');await tap('[data-id=guide]');await tap('.guide-close')
+ console.log('✓ 小憩、补录入口、夜相分布、周报、星语、使用指南')
+ await tab('me');await tap('[data-id=vault]')
+ const json=await download('json')
+ const d=JSON.parse(json).data
+ assert.ok(d.dreams.some(x=>x.text==='晚风吹过小星球'))
+ assert.ok(d.sleep_records.some(x=>x.feeling===4 && x.durationMin===480 && x.habits.includes('咖啡')))
+ assert.equal(d.sleep_records.at(-1).kind,'nap')
+ assert.equal(d.sleep_records.at(-1).durationMin,30)
+ assert.ok((await download('txt')).includes('回家时路灯亮着。'))
+ assert.ok((await download('csv')).includes('小憩'))
+ await c('[data-field=password]').fill(pass)
+ const moon=await download('moon')
+ assert.match(moon,/^MOON2\./)
+ assert.ok(!moon.includes('回家时路灯亮着。'))
+ await tap('.m-back')
+ await p.locator('[data-source=own]').click()
+ await tap('[data-id=vault]')
+ await fr.getByText(/睡眠 0.*星语 0/).waitFor()
+ await c('[data-field=password]').fill('错误密码-12345678')
+ await upload(moon);await note(/解密失败/)
+ await c('[data-field=password]').fill(pass)
+ await upload(moon)
+ await see('[data-op=merge]')
+ await tap('[data-op=replace]');await tap('.wxp-confirm');await note(/恢复完成/)
+ await p.reload();await tab('me');await tap('[data-id=vault]')
+ const restored=JSON.parse(await download('json')).data
+ assert.deepEqual(restored,d)
+ console.log('✓ 本地与示例隔离、四种导出、错密拒绝、加密恢复及刷新后逐项核对')
+ const legacy={notes:[{id:'v1-test',text:'旧版测试',dateKey:'2025-01-01',createdAt:Date.UTC(2025,0,1)}]}
+ await p.evaluate(old=>localStorage.setItem('moonrest.preview.v1',JSON.stringify(old)),legacy)
+ await text('查找此地址的 V1 本地记录 ›')
+ await tap('[data-op=merge]');await tap('.wxp-confirm');await note(/恢复完成/)
+ const next=JSON.parse(await download('json')).data
+ assert.equal(next.notes.length,d.notes.length+1)
+ assert.deepEqual(next.dreams,d.dreams)
+ assert.deepEqual(JSON.parse(await p.evaluate(()=>localStorage.getItem('moonrest.preview.v1'))),legacy)
+ await tap('.m-back');await p.locator('[data-source=demo]').click()
+ await p.setViewportSize({width:320,height:568})
+ await tab('index');await tap('.orb-hot');await see('.vthumb')
+ await tap('.vexit');await tab('me');await tap('[data-id=cloud]');await fr.getByText(/文件版可以离线使用/).waitFor()
+ assert.deepEqual(errors,[])
+ console.log('✓ V1 迁移可合并且保留原始数据、320 像素窄屏、文件版无联网请求')
+}finally{await browser.close()}

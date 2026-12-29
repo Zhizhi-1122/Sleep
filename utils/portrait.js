@@ -1,12 +1,12 @@
-// 睡眠人格 · KMeans 聚类
-// 特征：[入睡偏移(min), 睡眠时长(min)]，标准化后聚类
+// 用睡眠记录的时间和时长聚类，只描述已记录的作息，不推断睡眠深度或动机。
+const store = require('./store.js')
 const TYPES = [
-  { key: 0, name: '晨光型',     desc: '早睡早起，像跟着太阳走。',       color: '#ffd9a0' },
-  { key: 1, name: '节律型',     desc: '入睡时间稳定，身体有准点。',     color: '#f0c987' },
-  { key: 2, name: '轻眠型',     desc: '睡得浅、时长偏短，夜里容易醒。', color: '#a99bc4' },
-  { key: 3, name: '潮汐型',     desc: '作息随日子起伏，时早时晚。',     color: '#8fb8d8' },
-  { key: 4, name: '夜航型',     desc: '习惯在深夜才靠岸。',             color: '#7d93ad' },
-  { key: 5, name: '报复性夜猫', desc: '白天被占满，夜里舍不得睡。',     color: '#c9a0d8' }
+  { key: 0, name: '晨光型', desc: '最常见的一组，平均在 21:30 或更早入睡。', color: '#ffd9a0' },
+  { key: 1, name: '节律型', desc: '记下的入睡时间相近，日子有自己的节奏。', color: '#f0c987' },
+  { key: 2, name: '短夜型', desc: '最常见的一组，平均时长不到 6 个半小时。', color: '#a99bc4' },
+  { key: 3, name: '潮汐型', desc: '入睡时间随着日子起伏，时早时晚。', color: '#8fb8d8' },
+  { key: 4, name: '夜航型', desc: '最常见的一组，平均在凌晨一点至两点间入睡。', color: '#7d93ad' },
+  { key: 5, name: '星河型', desc: '最常见的一组，平均在凌晨两点或更晚入睡。', color: '#c9a0d8' }
 ]
 
 function pad(n) { return n < 10 ? '0' + n : '' + n }
@@ -25,7 +25,7 @@ function durText(min) {
   const h = Math.floor(min / 60)
   const m = min % 60
   if (h <= 0) return m + ' 分钟'
-  if (m < 5) return h + ' 小时'
+  if (!m) return h + ' 小时'
   return h + ' 小时 ' + m + ' 分钟'
 }
 function clockText(off) {
@@ -33,9 +33,9 @@ function clockText(off) {
   return pad(Math.floor(total / 60)) + ':' + pad(total % 60)
 }
 
-// 简化版 kmeans，固定种子，保证同数据同结果（答辩时能复现）
+// 以第一个点和距现有中心最远的点初始化，可复现相同输入的分组。
 function kmeans(points, k, iters) {
-  k = Math.min(k, points.length)
+  k = Math.min(k, new Set(points.map(p => p.join(':'))).size)
   const n = points.length
   const centroids = [points[0].slice()]
   while (centroids.length < k) {
@@ -50,7 +50,7 @@ function kmeans(points, k, iters) {
     }
     centroids.push(points[best].slice())
   }
-  const assign = new Array(n).fill(0)
+  const assign = new Array(n).fill(-1)
   for (let it = 0; it < (iters || 18); it++) {
     let moved = false
     for (let i = 0; i < n; i++) {
@@ -75,22 +75,17 @@ function kmeans(points, k, iters) {
 function dist2(a, b) { return (a[0] - b[0]) * (a[0] - b[0]) + (a[1] - b[1]) * (a[1] - b[1]) }
 
 function analyze(records) {
-  const list = (records || []).filter(function (r) { return r && r.sleepAt && r.durationMin > 0 })
+  const list = store.nights(records || []).slice(-30)
   const n = list.length
   if (n < 3) {
     return { ready: false, total: n, need: 3 - n }
   }
 
   // 入睡偏移：以 18:00 为原点，跨零点继续累加
-  function off(ts) {
-    const d = new Date(ts)
-    let m = d.getHours() * 60 + d.getMinutes() - 18 * 60
-    if (m < 0) m += 1440
-    return m
-  }
+  const off = store.bedOffset
   const beds = list.map(function (r) { return off(r.sleepAt) })
   const durs = list.map(function (r) { return r.durationMin })
-  const wakes = list.map(function (r) { return (off(r.sleepAt) + r.durationMin) % 1440 })
+  const wakes = list.map(function (r) { return off(r.wakeAt) })
 
   const bm = mean(beds), dm = mean(durs)
   const bsd = std(beds), dsd = std(durs)
@@ -99,8 +94,14 @@ function analyze(records) {
   const z = function (v, m, s) { return s > 1e-6 ? (v - m) / s : 0 }
   const pts = list.map(function (_, i) { return [z(beds[i], bm, bsd), z(durs[i], dm, dsd)] })
 
-  const k = n >= 12 ? 3 : n >= 6 ? 2 : 1
-  const km = kmeans(pts, k)
+  let km = kmeans(pts, n >= 12 ? 3 : n >= 6 ? 2 : 1)
+  // 标准化会放大几分钟的差别。两个中心的作息十分接近时，少分一组重新拟合。
+  while (km.centroids.length>1) {
+    const close=km.centroids.some((a,i)=>km.centroids.slice(i+1).some(b=>
+      Math.abs((a[0]-b[0])*bsd)<20 && Math.abs((a[1]-b[1])*dsd)<30))
+    if (!close) break
+    km=kmeans(pts,km.centroids.length-1)
+  }
 
   // 最大簇
   const count = new Array(km.centroids.length).fill(0)
@@ -114,12 +115,10 @@ function analyze(records) {
   const use = idxs.length ? idxs : list.map(function (_, i) { return i })
   const bedAvg = mean(use.map(function (i) { return beds[i] }))
   const durAvg = mean(use.map(function (i) { return durs[i] }))
-  const lateRate = use.filter(function (i) { return beds[i] >= 360 }).length / use.length
-  const reasonRate = use.filter(function (i) { return !!list[i].lateReason }).length / use.length
-
   let type = TYPES[3]
-  if (bedAvg <= 210 && durAvg >= 360) type = TYPES[0]
-  else if (bedAvg >= 480 && (reasonRate >= 0.35 || lateRate >= 0.6)) type = TYPES[5]
+  if (bedAvg >= 690) type = bsd<=50 ? TYPES[1] : TYPES[3]
+  else if (bedAvg <= 210 && durAvg >= 360) type = TYPES[0]
+  else if (bedAvg >= 480) type = TYPES[5]
   else if (bedAvg >= 420) type = TYPES[4]
   else if (bsd <= 50 && durAvg >= 390) type = TYPES[1]
   else if (durAvg < 390 && bsd <= 80) type = TYPES[2]
@@ -133,12 +132,15 @@ function analyze(records) {
     for (let i = 0; i < km.assign.length; i++) if (km.assign[i] === c) ids.push(i)
     if (!ids.length) continue
     distribution.push({
+      count: ids.length,
       pct: Math.round(ids.length / n * 100),
+      keys: ids.map(i => list[i].nightKey),
       bed: clockText(mean(ids.map(function (i) { return beds[i] }))),
       dur: durText(mean(ids.map(function (i) { return durs[i] })))
     })
   }
   distribution.sort(function (a, b) { return b.pct - a.pct })
+  distribution[0].pct += 100 - distribution.reduce((n, g) => n + g.pct, 0)
 
   return {
     ready: true,
@@ -152,7 +154,7 @@ function analyze(records) {
     avgDurLabel: durText(dm),
     regPct: regPct,
     bedSd: Math.round(bsd),
-    k: km.centroids.length,
+    k: distribution.length,
     distribution: distribution,
     types: TYPES
   }

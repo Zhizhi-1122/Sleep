@@ -7,7 +7,8 @@ function pad(n) { return n < 10 ? '0' + n : '' + n }
 
 function getRecords() {
   const list = wx.getStorageSync(KEY) || []
-  return list.slice().sort((a, b) => a.sleepAt - b.sleepAt)
+  return (Array.isArray(list) ? list : []).filter(r => r && Number.isFinite(r.sleepAt))
+    .sort((a, b) => a.sleepAt - b.sleepAt)
 }
 function setRecords(list) { wx.setStorageSync(KEY, list) }
 
@@ -51,8 +52,11 @@ function endSleep(extra) {
 // 指定醒来时间，强行关闭一条未结束的记录
 function closeSleep(id, wakeAt, extra) {
   const list = getRecords()
-  const rec = list.find(r => r.id === id) || getOpen(list)
+  const rec = id ? list.find(r => r.id === id) : getOpen(list)
   if (!rec) return { ok: false, reason: 'none' }
+  if (!Number.isFinite(wakeAt) || wakeAt <= rec.sleepAt || wakeAt > Date.now()) {
+    return { ok: false, reason: 'invalid_time' }
+  }
   rec.wakeAt = wakeAt
   rec.durationMin = Math.max(0, Math.round((wakeAt - rec.sleepAt) / 60000))
   Object.assign(rec, extra || {})
@@ -82,6 +86,12 @@ function nightKey(ts) {
   return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate())
 }
 
+// 日期按本地日历构造，不能用 86400000 去跨越夏令时切换日。
+function keyDate(k) {
+  const parts = String(k).split('-').map(Number)
+  return new Date(parts[0], parts[1] - 1, parts[2])
+}
+
 function bedOffset(ts) {
   const d = new Date(ts)
   let m = d.getHours() * 60 + d.getMinutes() - 18 * 60
@@ -92,11 +102,22 @@ function bedOffset(ts) {
 function isAbnormal(r) {
   if (!r || !r.wakeAt) return false
   const d = r.durationMin
-  return d == null || d < MIN_NIGHT_MIN || d > MAX_SLEEP_MIN
+  return !Number.isFinite(r.sleepAt) || !Number.isFinite(r.wakeAt) || r.wakeAt <= r.sleepAt ||
+    !Number.isFinite(d) || d < MIN_NIGHT_MIN || d > MAX_SLEEP_MIN ||
+    Math.abs(d - (r.wakeAt - r.sleepAt) / 60000) > 1
+}
+
+// 旧版没有 kind 字段，沿用原来的主睡眠分类，保留星图编辑入口。
+function isNap(r) {
+  return !!r && r.kind === 'nap'
+}
+
+function naps(list) {
+  return (list || getRecords()).filter(r => r && r.wakeAt && isNap(r) && !isAbnormal(r))
 }
 
 function isNight(r) {
-  return !!(r && r.wakeAt && !isAbnormal(r))
+  return !!(r && r.wakeAt && !isNap(r) && !isAbnormal(r))
 }
 
 // 按夜聚合：同一夜只留时长最长的那次
@@ -104,7 +125,8 @@ function nights(list) {
   const map = {}
   ;(list || getRecords()).filter(isNight).forEach(r => {
     const k = nightKey(r.sleepAt)
-    if (!map[k] || r.durationMin > map[k].durationMin) map[k] = r
+    if (!map[k] || r.durationMin > map[k].durationMin ||
+      (r.durationMin === map[k].durationMin && r.sleepAt < map[k].sleepAt)) map[k] = r
   })
   return Object.keys(map).sort().map(k => Object.assign({}, map[k], { nightKey: k }))
 }
@@ -152,6 +174,6 @@ function seedDemo() {
 module.exports = {
   MIN_NIGHT_MIN, MAX_SLEEP_MIN,
   getRecords, setRecords, getOpen, startSleep, endSleep, closeSleep, removeRecord,
-  fmtTime, fmtDur, fmtGap, nightKey, bedOffset, isNight, isAbnormal, nights,
+  fmtTime, fmtDur, fmtGap, nightKey, keyDate, bedOffset, isNight, isNap, naps, isAbnormal, nights,
   anomalies, purgeAnomalies, clearAll, seedDemo
 }
